@@ -6,8 +6,18 @@ class ChessApp {
         this.fairPlayLocked = false;
         this.activeLiveGameId = null;
 
+        this._applySavedBoardTheme();
         this._bindUI();
         this.init();
+    }
+
+    _applySavedBoardTheme() {
+        try {
+            const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('chess_board_theme')) || 'nordic';
+            if (typeof document !== 'undefined' && document.documentElement) {
+                document.documentElement.dataset.boardTheme = theme;
+            }
+        } catch (_) {}
     }
 
     async init() {
@@ -64,6 +74,37 @@ class ChessApp {
             btnOAuth.addEventListener('click', () => this.startLichessOAuth());
         }
 
+        const btnAsusPreset = document.getElementById('btnBackendUseAsusRobin');
+        if (btnAsusPreset) {
+            btnAsusPreset.addEventListener('click', () => {
+                const input = document.getElementById('inputBackendUrl');
+                if (input && window.CHESS_DEFAULT_HOSTED_URL) {
+                    input.value = window.CHESS_DEFAULT_HOSTED_URL;
+                }
+            });
+        }
+
+        const boardThemeSel = document.getElementById('inputBoardTheme');
+        if (boardThemeSel) {
+            boardThemeSel.addEventListener('change', () => {
+                const val = boardThemeSel.value || 'nordic';
+                document.documentElement.dataset.boardTheme = val;
+                try {
+                    if (typeof localStorage !== 'undefined') {
+                        localStorage.setItem('chess_board_theme', val);
+                    }
+                } catch (_) {}
+            });
+        }
+
+        window.addEventListener('chess:backend-reconnected', (ev) => {
+            const host = (ev && ev.detail && ev.detail.host) || 'backend';
+            this.loadAccount();
+            window.livePlay?.refreshAuthStatus?.();
+            window.livePlay?.connectStream?.();
+            window.showToast?.(`Connected to ${host}`, '#38D996', 2600);
+        });
+
         window.addEventListener('focus', () => {
             if (this._awaitingOAuth) {
                 this._checkOAuthCompletion();
@@ -111,14 +152,19 @@ class ChessApp {
             const data = await res.json();
             if (data.auth_url) {
                 this._awaitingOAuth = true;
-                const link = document.createElement('a');
-                link.href = data.auth_url;
-                link.target = '_blank';
-                link.rel = 'noopener noreferrer';
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-                window.showToast?.('Authorize in your browser, then return here.', '#5b9bd5', 5000);
+                const capBrowser = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser;
+                if (capBrowser && typeof capBrowser.open === 'function') {
+                    await capBrowser.open({ url: data.auth_url });
+                } else {
+                    const link = document.createElement('a');
+                    link.href = data.auth_url;
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                }
+                window.showToast?.('Authorize in your browser, then return here.', '#4F9CF9', 5000);
             }
         } catch (e) {
             window.showToast?.(`Could not start Lichess login: ${e.message}`, '#ef4444');
@@ -221,6 +267,18 @@ class ChessApp {
     }
 
     async loadSettings() {
+        const backendUrlInput = document.getElementById('inputBackendUrl');
+        if (backendUrlInput && window.backendConnection) {
+            backendUrlInput.value = window.backendConnection.getBaseUrl() || '';
+            backendUrlInput.placeholder = window.backendConnection.getDisplayUrl();
+            window.backendConnection.renderStatusUI();
+        }
+        const boardThemeSel = document.getElementById('inputBoardTheme');
+        if (boardThemeSel) {
+            try {
+                boardThemeSel.value = (typeof localStorage !== 'undefined' && localStorage.getItem('chess_board_theme')) || 'nordic';
+            } catch (_) {}
+        }
         try {
             const res = await fetch('/api/settings');
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -273,6 +331,24 @@ class ChessApp {
     }
 
     async saveSettings() {
+        const backendUrlInput = document.getElementById('inputBackendUrl');
+        if (backendUrlInput && window.backendConnection) {
+            const nextBackendUrl = backendUrlInput.value.trim();
+            if (nextBackendUrl !== (window.backendConnection.getBaseUrl() || '')) {
+                await window.backendConnection.setBaseUrl(nextBackendUrl);
+            }
+        }
+        const boardThemeSel = document.getElementById('inputBoardTheme');
+        if (boardThemeSel) {
+            const val = boardThemeSel.value || 'nordic';
+            document.documentElement.dataset.boardTheme = val;
+            try {
+                if (typeof localStorage !== 'undefined') {
+                    localStorage.setItem('chess_board_theme', val);
+                }
+            } catch (_) {}
+        }
+
         const tokenInput = document.getElementById('inputToken');
         const token = tokenInput?.value;
         const username = document.getElementById('inputUsername')?.value;

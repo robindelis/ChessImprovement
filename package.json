@@ -8,7 +8,11 @@
     "desktop": "electron .",
     "server": "/home/robin/miniconda3/bin/python3 start.py",
     "test": "/home/robin/miniconda3/bin/python3 -m unittest discover tests",
-    "install-shortcut": "./install-desktop.sh"
+    "install-shortcut": "./install-desktop.sh",
+    "android:sync": "npx cap sync android",
+    "android:open": "npx cap open android",
+    "android:apk": "./scripts/build-android-apk.sh",
+    "android:phone": "./dlApp.sh"
   },
   "keywords": [
     "chess",
@@ -21,6 +25,15 @@
   "license": "ISC",
   "private": true,
   "devDependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/cli": "^9.1.0",
     "electron": "^44.4.5"
+  },
+  "dependencies": {
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2"
   }
 }

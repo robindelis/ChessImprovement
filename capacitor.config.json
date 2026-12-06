@@ -1,0 +1,30 @@
+{
+  "appId": "com.robindelis.repertoirestudio",
+  "appName": "Repertoire Studio",
+  "webDir": "frontend",
+  "backgroundColor": "#0E1116",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 500,
+      "launchAutoHide": true,
+      "backgroundColor": "#0E1116",
+      "showSpinner": false,
+      "splashFullScreen": true,
+      "splashImmersive": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#0E1116",
+      "overlaysWebView": false
+    }
+  }
+}

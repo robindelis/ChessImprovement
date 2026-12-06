@@ -55,7 +55,7 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description="Start Chess Opening Improvement Server")
     parser.add_argument("--port", "-p", type=int, default=int(os.environ.get("CHESS_PORT", os.environ.get("PORT", DEFAULT_PORT))), help=f"Port to bind to (default: {DEFAULT_PORT})")
-    parser.add_argument("--host", default="127.0.0.1", help="Host interface (default: 127.0.0.1)")
+    parser.add_argument("--host", default=os.environ.get("CHESS_HOST", "127.0.0.1"), help="Host interface (default: CHESS_HOST or 127.0.0.1)")
     args = parser.parse_args()
 
     setup(port=args.port)

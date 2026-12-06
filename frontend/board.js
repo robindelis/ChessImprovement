@@ -87,8 +87,8 @@ class InteractiveChessboard {
         const ranks = this.options.orientation === 'white' ? [8,7,6,5,4,3,2,1] : [1,2,3,4,5,6,7,8];
         const files = this.options.orientation === 'white' ? ['a','b','c','d','e','f','g','h'] : ['h','g','f','e','d','c','b','a'];
 
-        ranks.forEach(rank => {
-            files.forEach(file => {
+        ranks.forEach((rank, rIdx) => {
+            files.forEach((file, fIdx) => {
                 const sq = `${file}${rank}`;
                 // Standard chess board: a1 is a dark (black) square
                 const isLight = (file.charCodeAt(0) - 97 + rank) % 2 === 0;
@@ -96,6 +96,14 @@ class InteractiveChessboard {
                 const sqEl = document.createElement('div');
                 sqEl.classList.add('square', isLight ? 'light' : 'dark');
                 sqEl.dataset.square = sq;
+                if (fIdx === 0) {
+                    sqEl.classList.add('has-coord-rank');
+                    sqEl.dataset.coordRank = String(rank);
+                }
+                if (rIdx === 7) {
+                    sqEl.classList.add('has-coord-file');
+                    sqEl.dataset.coordFile = file;
+                }
 
                 this.boardEl.appendChild(sqEl);
                 this.squares[sq] = sqEl;
@@ -1114,6 +1122,12 @@ class InteractiveChessboard {
         if (typeof window === 'undefined') return 460;
         const vh = window.innerHeight || 800;
         const vw = window.innerWidth || 1280;
+        if (vw <= 960) {
+            // Mobile / Android portrait & tablet: edge-to-edge fit with subtle breathing room
+            const horizontalAllowance = vw <= 520 ? vw - 16 : vw - 36;
+            const verticalAllowance = Math.max(280, vh - 210);
+            return Math.max(260, Math.min(540, Math.round(Math.min(horizontalAllowance, verticalAllowance))));
+        }
         const maxV = Math.max(300, vh - 235);
         const maxH = vw > 1100 ? Math.max(360, vw - 580) : Math.max(300, vw - 60);
         const optimal = Math.min(maxV, maxH);
@@ -1122,7 +1136,8 @@ class InteractiveChessboard {
 
     static setGlobalBoardSize(sizeInPx, persist = false) {
         if (typeof document === 'undefined') return;
-        const clamped = Math.max(300, Math.min(1000, Math.round(Number(sizeInPx) || 460)));
+        const minClamp = (typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 520) ? 260 : 300;
+        const clamped = Math.max(minClamp, Math.min(1000, Math.round(Number(sizeInPx) || 460)));
 
         if (document.documentElement && document.documentElement.style) {
             if (typeof document.documentElement.style.setProperty === 'function') {
@@ -1258,6 +1273,11 @@ class InteractiveChessboard {
         if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !InteractiveChessboard._resizeBound) {
             InteractiveChessboard._resizeBound = true;
             window.addEventListener('resize', () => {
+                const vw = window.innerWidth || 1280;
+                if (vw <= 960) {
+                    InteractiveChessboard.setGlobalBoardSize(InteractiveChessboard.computeIdealBoardSize(), false);
+                    return;
+                }
                 const cur = InteractiveChessboard.getGlobalBoardSize();
                 const maxV = Math.max(300, (window.innerHeight || 800) - 235);
                 if (cur > maxV) {

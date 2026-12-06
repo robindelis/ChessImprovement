@@ -2,21 +2,20 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0E1116">
     <title>Repertoire Studio</title>
-    <link rel="stylesheet" href="/style.css?v=20261110_1">
+    <link rel="stylesheet" href="/assets/fonts/fonts.css">
+    <link rel="stylesheet" href="/style.css?v=20261206_1">
+    <script src="/api_client.js?v=20261206_1"></script>
     <script src="/vendor/chess.min.js"></script>
     <script src="/audio.js?v=20260924_2"></script>
-    <script src="/board.js?v=20261110_1"></script>
+    <script src="/board.js?v=20261206_1"></script>
 </head>
 <body>
     <header class="studio-header">
         <div class="brand">
-            <svg width="22" height="22" viewBox="0 0 45 45" fill="none" aria-hidden="true">
-                <path d="M22.5 4L28 13H17L22.5 4Z" fill="#e2b968"/>
-                <path d="M12 15H33L31 32H14L12 15Z" fill="#d4a853"/>
-                <path d="M9 34H36V40H9V34Z" fill="#9a7229"/>
-            </svg>
+            <span class="brand-mark" aria-hidden="true">64</span>
             <span class="brand-name">Repertoire<span>Studio</span></span>
         </div>
 
@@ -30,6 +29,10 @@
         </nav>
 
         <div class="header-actions">
+            <button id="backendStatusPill" class="backend-status-pill is-connecting" type="button" title="Checking backend connection...">
+                <span class="status-led" aria-hidden="true"></span>
+                <span id="backendStatusLabel" class="status-host-label">Syncing…</span>
+            </button>
             <div id="userBadge" class="user-badge" style="display:none;" title="Connected Lichess Account">
                 <span class="user-badge-online-dot" aria-hidden="true"></span>
                 <span id="badgeUsername">RobiDeli</span>
@@ -944,6 +947,27 @@
             </div>
             <div class="studio-modal-body">
                 <form id="settingsForm" class="settings-form">
+                    <div class="form-field settings-server-field">
+                        <div class="settings-label-row">
+                            <label for="inputBackendUrl">Backend Server</label>
+                            <span id="settingsServerStatus" class="muted-tag">Checking…</span>
+                        </div>
+                        <div class="settings-server-input-row">
+                            <input type="text" id="inputBackendUrl" placeholder="http://100.71.130.121:38281" autocomplete="off" spellcheck="false">
+                            <button type="button" id="btnBackendUseAsusRobin" class="btn-secondary btn-sm" title="Use AsusRobin Tailscale server">asusrobin</button>
+                        </div>
+                        <span class="settings-field-hint">Leave blank on desktop for same-origin, or point to AsusRobin over Tailscale.</span>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="inputBoardTheme">Board Surface</label>
+                        <select id="inputBoardTheme">
+                            <option value="nordic" selected>Nordic Slate (Default)</option>
+                            <option value="tournament">Tournament Spruce</option>
+                            <option value="graphite">Warm Graphite</option>
+                        </select>
+                    </div>
+
                     <div class="form-field">
                         <div class="settings-oauth-row">
                             <button type="button" id="btnSettingsOAuthLichess" class="btn-primary btn-sm">Sign in with Lichess (Play + Sync)</button>
@@ -1146,10 +1170,43 @@
         </dialog>
     </main>
 
-    <script src="/repertoire_builder.js?v=20261112_1"></script>
-    <script src="/repertoire_trainer.js?v=20261112_1"></script>
-    <script src="/live_play.js?v=20261112_1"></script>
-    <script src="/game_analysis.js?v=20261112_1"></script>
-    <script src="/app.js?v=20261112_1"></script>
+    <!-- MOBILE / ANDROID BOTTOM NAVIGATION BAR -->
+    <nav class="mobile-bottom-nav" aria-label="Primary navigation">
+        <button class="nav-tab mobile-nav-btn" data-tab="play" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+            <span>Play <span id="mobilePlayLiveDot" class="live-tab-dot" style="display:none;" aria-hidden="true"></span></span>
+        </button>
+        <button class="nav-tab mobile-nav-btn" data-tab="analysis" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+            <span>Analysis</span>
+        </button>
+        <button class="nav-tab mobile-nav-btn active" data-tab="repertoire" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            </svg>
+            <span>Builder</span>
+        </button>
+        <button class="nav-tab mobile-nav-btn" data-tab="rep-trainer" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <circle cx="12" cy="12" r="5"></circle>
+                <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
+            </svg>
+            <span>Trainer</span>
+        </button>
+    </nav>
+
+    <script src="/repertoire_builder.js?v=20261206_1"></script>
+    <script src="/repertoire_trainer.js?v=20261206_1"></script>
+    <script src="/live_play.js?v=20261206_1"></script>
+    <script src="/game_analysis.js?v=20261206_1"></script>
+    <script src="/app.js?v=20261206_1"></script>
 </body>
 </html>

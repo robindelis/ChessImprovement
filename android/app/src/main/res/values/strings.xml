@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Repertoire Studio</string>
+    <string name="title_activity_main">Repertoire Studio</string>
+    <string name="package_name">com.robindelis.repertoirestudio</string>
+    <string name="custom_url_scheme">com.robindelis.repertoirestudio</string>
+</resources>

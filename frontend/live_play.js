@@ -304,6 +304,11 @@ class LivePlayController {
         } catch (err) {
             if (ctrl.signal.aborted) return;
             setTimeout(() => this.connectStream(), 3000);
+            return;
+        }
+        // Clean EOF (e.g. server graceful restart): reconnect automatically
+        if (!ctrl.signal.aborted) {
+            setTimeout(() => this.connectStream(), 2000);
         }
     }
 
@@ -320,6 +325,8 @@ class LivePlayController {
 
         const dot = document.getElementById('navPlayLiveDot');
         if (dot) dot.style.display = locked ? 'inline-block' : 'none';
+        const mobileDot = document.getElementById('mobilePlayLiveDot');
+        if (mobileDot) mobileDot.style.display = locked ? 'inline-block' : 'none';
 
         const game = this.state.game;
         if (game && game.id !== this.lastRenderedGameId) {

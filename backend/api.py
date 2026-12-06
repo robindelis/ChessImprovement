@@ -4,6 +4,7 @@ import logging
 import math
 import os
 import re
+import socket
 import time
 from typing import Any, Dict, List, Literal, Optional, Union
 
@@ -25,6 +26,7 @@ from backend.deviations import (
     reset_resolved_deviations,
 )
 from backend.evaluator import (
+    STOCKFISH_PATH,
     SYNC_POOL_WAIT_TIMEOUT,
     AsyncEngineEvaluator,
     EngineBusy,
@@ -143,6 +145,7 @@ def migrate_played_at_units() -> int:
 
 
 app = FastAPI(title="Chess Opening Improvement Platform")
+_SERVER_STARTED_AT = time.time()
 
 # --------------------------------------------------------------------------- #
 # Validation & Error Rendering
@@ -425,7 +428,7 @@ class LocalBoundaryMiddleware:
             (b"content-length", str(len(body)).encode("ascii")),
         ]
         for name, value in (extra_headers or {}).items():
-            headers.append((name.encode("latin-1"), value.encode("latin-1")))
+            headers.append((name.lower().encode("latin-1"), value.encode("latin-1")))
         await send({"type": "http.response.start", "status": status, "headers": headers})
         await send({"type": "http.response.body", "body": body})
 
@@ -444,18 +447,29 @@ class LocalBoundaryMiddleware:
                 continue
             headers[name] = value.decode("latin-1")
 
+        host_header = headers.get("host", "")
+        origin = headers.get("origin", "")
+        fetch_site = (headers.get("sec-fetch-site") or "").strip().lower()
+        browser_driven = bool(origin) or bool(fetch_site) or bool(headers.get("sec-fetch-mode"))
+        normalized_origin = (origin or "").strip().rstrip("/").lower()
+        explicit_allowed_origin = bool(normalized_origin and normalized_origin in _env_list("CHESS_ALLOWED_ORIGINS"))
+
         async def send_with_security_headers(message):
             if message["type"] == "http.response.start":
                 response_headers = MutableHeaders(scope=message)
                 for name, value in SECURITY_RESPONSE_HEADERS.items():
                     if name not in response_headers:
                         response_headers[name] = value
+                if origin and is_allowed_local_origin(origin, host_header):
+                    if "access-control-allow-origin" not in response_headers:
+                        response_headers["Access-Control-Allow-Origin"] = origin
+                    if "vary" not in response_headers:
+                        response_headers["Vary"] = "Origin"
+                    if "access-control-expose-headers" not in response_headers:
+                        response_headers["Access-Control-Expose-Headers"] = "Content-Type"
+                    if explicit_allowed_origin:
+                        response_headers["Cross-Origin-Resource-Policy"] = "cross-origin"
             await send(message)
-
-        host_header = headers.get("host", "")
-        origin = headers.get("origin", "")
-        fetch_site = (headers.get("sec-fetch-site") or "").strip().lower()
-        browser_driven = bool(origin) or bool(fetch_site) or bool(headers.get("sec-fetch-mode"))
 
         if origin and not is_allowed_local_origin(origin, host_header):
             logger.warning("Refused cross-origin %s %s from Origin %r", method, scope.get("path"), origin)
@@ -473,7 +487,7 @@ class LocalBoundaryMiddleware:
             and (headers.get("sec-fetch-mode") or "").strip().lower() in ("navigate", "")
             and not origin
         )
-        if fetch_site and fetch_site not in ALLOWED_FETCH_SITES and not is_oauth_callback_nav:
+        if fetch_site and fetch_site not in ALLOWED_FETCH_SITES and not is_oauth_callback_nav and not explicit_allowed_origin:
             logger.warning("Refused %s %s: Sec-Fetch-Site %r", method, scope.get("path"), fetch_site)
             await self._respond(
                 send_with_security_headers,
@@ -814,6 +828,18 @@ class ImportGameOpeningRequest(BaseModel):
 # --------------------------------------------------------------------------- #
 # Account & Settings Endpoints
 # --------------------------------------------------------------------------- #
+
+
+@app.get("/api/health")
+def get_health():
+    return {
+        "status": "ok",
+        "service": "chess-repertoire-studio",
+        "host": os.environ.get("CHESS_SERVER_LABEL") or socket.gethostname(),
+        "uptime_seconds": max(0, int(time.time() - _SERVER_STARTED_AT)),
+        "engine_ready": os.path.exists(STOCKFISH_PATH) and os.access(STOCKFISH_PATH, os.X_OK),
+        "version": "2.0.0",
+    }
 
 
 @app.get("/api/account")
@@ -1465,8 +1491,12 @@ def get_lichess_auth_status():
 
 @app.post("/api/auth/lichess/start")
 def start_lichess_oauth(request: Request):
-    host = request.headers.get("host") or "127.0.0.1:38281"
-    redirect_uri = f"http://{host}/api/auth/lichess/callback"
+    public_base = (os.environ.get("CHESS_PUBLIC_BASE_URL") or "").strip().rstrip("/")
+    if public_base:
+        redirect_uri = f"{public_base}/api/auth/lichess/callback"
+    else:
+        host = request.headers.get("host") or "127.0.0.1:38281"
+        redirect_uri = f"http://{host}/api/auth/lichess/callback"
     return start_oauth_pkce(redirect_uri=redirect_uri)
 
 
@@ -1478,7 +1508,7 @@ def lichess_oauth_callback(code: str = Query(""), state: str = Query(""), error:
         ok, msg, username = complete_oauth_pkce(code=code, state=state)
 
     safe_title = "Connected to Lichess" if ok else "Lichess Connection Failed"
-    accent = "#34d399" if ok else "#ef4444"
+    accent = "#38D996" if ok else "#F25F5C"
     safe_user = re.sub(r"[^A-Za-z0-9_\-]", "", username or "")
     safe_msg = (
         f"Signed in as {safe_user}. Return to Repertoire Studio."
@@ -1487,13 +1517,13 @@ def lichess_oauth_callback(code: str = Query(""), state: str = Query(""), error:
     )
     html = f"""<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>{safe_title}</title>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{safe_title}</title>
 <style>
-body {{ background:#0b0d11; color:#eef2f7; font-family:system-ui,sans-serif; display:flex; align-items:center; justify-content:center; height:100vh; margin:0; }}
-.card {{ background:#151922; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:2rem 2.4rem; text-align:center; max-width:420px; }}
+body {{ background:#0E1116; color:#ECF2F8; font-family:system-ui,sans-serif; display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; padding:1rem; }}
+.card {{ background:#161B22; border:1px solid rgba(210,224,240,0.14); border-radius:12px; padding:2rem 2.2rem; text-align:center; max-width:420px; width:100%; }}
 h2 {{ color:{accent}; margin:0 0 0.6rem; font-size:1.2rem; }}
-p {{ color:#98a3b3; margin:0 0 1.2rem; font-size:0.92rem; }}
-a {{ display:inline-block; background:#d4a853; color:#0b0d11; font-weight:700; text-decoration:none; padding:0.5rem 1.1rem; border-radius:6px; }}
+p {{ color:#93A4B8; margin:0 0 1.25rem; font-size:0.92rem; }}
+a {{ display:inline-block; background:#4F9CF9; color:#08111F; font-weight:700; text-decoration:none; padding:0.55rem 1.2rem; border-radius:8px; }}
 </style></head>
 <body><div class="card"><h2>{safe_title}</h2><p>{safe_msg}</p><a href="/">Open Studio</a></div></body>
 </html>"""

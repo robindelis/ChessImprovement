@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle 2x2 chess telemetry grid badge -->
+    <path
+        android:fillColor="#161B22"
+        android:pathData="M24,24 h60 a10,10 0 0 1 10,10 v40 a10,10 0 0 1 -10,10 h-60 a10,10 0 0 1 -10,-10 v-40 a10,10 0 0 1 10,-10 z" />
+    <path
+        android:fillColor="#1E2733"
+        android:pathData="M24,24 h30 v30 h-30 z M54,54 h30 v30 h-30 z" />
+    <!-- Telemetry Cobalt Rook Silhouette -->
+    <path
+        android:fillColor="#4F9CF9"
+        android:pathData="M37,33 h7 v6 h6 v-6 h8 v6 h6 v-6 h7 v12 l-5,5 v17 l6,6 v5 h-36 v-5 l6,-6 v-17 l-5,-5 z" />
+    <!-- DGT Amber Telemetry Pip -->
+    <path
+        android:fillColor="#F2B84B"
+        android:pathData="M71,32 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+</vector>

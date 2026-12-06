@@ -38,6 +38,16 @@ recovered/
 # Audit artefacts
 audit/
 
+# Android / Capacitor build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+android/capacitor-cordova-android-plugins/
+*.apk
+*.aab
+
 # OS / editor
 .DS_Store
 Thumbs.db
