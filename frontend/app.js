@@ -6,7 +6,77 @@ class ChessApp {
 
         this._applySavedBoardTheme();
         this._bindUI();
+        this._bindMobileDeckTabs();
         this.init();
+    }
+
+    _bindMobileDeckTabs() {
+        document.querySelectorAll('#mobileBuilderDeckTabs .mobile-deck-tab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                this.setMobileBuilderPanel(btn.dataset.builderPanel || 'explorer');
+            });
+        });
+        document.querySelectorAll('#mobileAnalysisDeckTabs .mobile-deck-tab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                this.setMobileAnalysisPanel(btn.dataset.analysisPanel || 'coach');
+            });
+        });
+
+        // Keep mobile deck badge counts synced with the desktop sidebar counts
+        if (typeof MutationObserver === 'function') {
+            const syncBadge = (srcId, dstId) => {
+                const src = document.getElementById(srcId);
+                const dst = document.getElementById(dstId);
+                if (!src || !dst) return;
+                const update = () => { dst.textContent = src.textContent; };
+                update();
+                new MutationObserver(update).observe(src, { childList: true, characterData: true, subtree: true });
+            };
+            syncBadge('repCoverageGapsCount', 'mobileGapsTabCount');
+            syncBadge('repGamesCount', 'mobileGamesTabCount');
+        }
+    }
+
+    setMobileBuilderPanel(panel) {
+        const next = ['explorer', 'gaps', 'games', 'notes'].includes(panel) ? panel : 'explorer';
+        const view = document.getElementById('viewRepertoire');
+        if (view) view.dataset.mobileBuilderPanel = next;
+        document.querySelectorAll('#mobileBuilderDeckTabs .mobile-deck-tab').forEach(b => {
+            b.classList.toggle('active', b.dataset.builderPanel === next);
+        });
+        if ((next === 'gaps' || next === 'games') && window.repertoireBuilder && window.repertoireBuilder.activeSidebarTab !== next) {
+            window.repertoireBuilder.switchSidebarTab(next);
+        }
+    }
+
+    setMobileAnalysisPanel(panel) {
+        const next = panel === 'sheet' ? 'sheet' : 'coach';
+        const view = document.getElementById('viewAnalysis');
+        if (view) view.dataset.mobileAnalysisPanel = next;
+        document.querySelectorAll('#mobileAnalysisDeckTabs .mobile-deck-tab').forEach(b => {
+            b.classList.toggle('active', b.dataset.analysisPanel === next);
+        });
+    }
+
+    _setSelectValueSafe(sel, rawValue, labelSuffix = '') {
+        if (!sel || rawValue === undefined || rawValue === null) return;
+        const target = String(rawValue);
+        let matched = Array.from(sel.options || []).some(opt => opt.value === target);
+        if (!matched) {
+            const num = parseFloat(target);
+            if (!Number.isNaN(num)) {
+                const alt = Array.from(sel.options || []).find(opt => parseFloat(opt.value) === num);
+                if (alt) {
+                    sel.value = alt.value;
+                    return;
+                }
+            }
+            const opt = document.createElement('option');
+            opt.value = target;
+            opt.textContent = `${target}${labelSuffix}`;
+            sel.appendChild(opt);
+        }
+        sel.value = target;
     }
 
     _applySavedBoardTheme() {
@@ -19,8 +89,8 @@ class ChessApp {
     }
 
     async init() {
-        await this.loadAccount();
         this.showTab('repertoire');
+        await this.loadAccount();
     }
 
     _bindUI() {
@@ -201,22 +271,21 @@ class ChessApp {
                 tokenInput.placeholder = '•••••••••••• (configured)';
             }
             if (data.gap_threshold !== undefined && data.gap_threshold !== null) {
+                const parsedGap = parseFloat(data.gap_threshold);
+                const gapVal = !Number.isNaN(parsedGap) ? parsedGap : data.gap_threshold;
                 const gapInput = document.getElementById('inputDefaultGap');
-                if (gapInput) gapInput.value = String(data.gap_threshold);
-                if (window.repertoireBuilder) {
-                    const parsedGap = parseFloat(data.gap_threshold);
-                    if (!Number.isNaN(parsedGap)) {
-                        window.repertoireBuilder.gapThreshold = parsedGap;
-                        const sel = document.getElementById('repGapThreshold');
-                        if (sel) sel.value = String(parsedGap);
-                    }
+                this._setSelectValueSafe(gapInput, gapVal, '%');
+                if (window.repertoireBuilder && !Number.isNaN(parsedGap)) {
+                    window.repertoireBuilder.gapThreshold = parsedGap;
+                    const sel = document.getElementById('repGapThreshold');
+                    this._setSelectValueSafe(sel, parsedGap, '%');
                 }
             }
             if (data.analysis_depth !== undefined && data.analysis_depth !== null) {
                 const depthSel = document.getElementById('inputAnalysisDepth');
-                if (depthSel) depthSel.value = String(data.analysis_depth);
+                this._setSelectValueSafe(depthSel, data.analysis_depth);
                 const analysisBarSel = document.getElementById('analysisDepthSelect');
-                if (analysisBarSel) analysisBarSel.value = String(data.analysis_depth);
+                this._setSelectValueSafe(analysisBarSel, data.analysis_depth);
             }
             if (data.sync_perf_types) {
                 const types = data.sync_perf_types.split(',').map(s => s.trim().toLowerCase());
@@ -319,7 +388,7 @@ class ChessApp {
             if (!Number.isNaN(parsedGap)) {
                 window.repertoireBuilder.gapThreshold = parsedGap;
                 const sel = document.getElementById('repGapThreshold');
-                if (sel) sel.value = gap;
+                this._setSelectValueSafe(sel, parsedGap, '%');
             }
         }
         this.closeSettingsModal();

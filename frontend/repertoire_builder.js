@@ -4228,6 +4228,15 @@ class RepertoireBuilder {
         if (gapsActions) gapsActions.style.display = (nextTab === 'gaps') ? 'flex' : 'none';
         if (gamesContainer) gamesContainer.style.display = (nextTab === 'games') ? 'flex' : 'none';
         if (gapsContainer) gapsContainer.style.display = (nextTab === 'gaps') ? 'flex' : 'none';
+        if (window.app && typeof window.app.setMobileBuilderPanel === 'function') {
+            const view = document.getElementById('viewRepertoire');
+            const curPanel = view && view.dataset ? view.dataset.mobileBuilderPanel : null;
+            if (curPanel === 'gaps' || curPanel === 'games') {
+                if (curPanel !== nextTab) {
+                    window.app.setMobileBuilderPanel(nextTab);
+                }
+            }
+        }
 
         if (nextTab === 'games') {
             this.loadRecentGames();

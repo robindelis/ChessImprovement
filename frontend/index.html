@@ -6,11 +6,11 @@
     <meta name="theme-color" content="#0E1116">
     <title>Repertoire Studio</title>
     <link rel="stylesheet" href="/assets/fonts/fonts.css">
-    <link rel="stylesheet" href="/style.css?v=20261206_2">
+    <link rel="stylesheet" href="/style.css?v=20261206_5">
     <script src="/api_client.js?v=20261206_2"></script>
     <script src="/vendor/chess.min.js"></script>
     <script src="/audio.js?v=20260924_2"></script>
-    <script src="/board.js?v=20261206_1"></script>
+    <script src="/board.js?v=20261206_3"></script>
 </head>
 <body>
     <header class="studio-header">
@@ -46,7 +46,7 @@
 
     <main class="studio-main">
         <!-- POST-GAME STOCKFISH 19 ANALYSIS & GUIDED REPERTOIRE COACH -->
-        <section id="viewAnalysis" class="view-section">
+        <section id="viewAnalysis" class="view-section" data-mobile-analysis-panel="coach">
             <div class="repertoire-top-bar">
                 <div class="toolbar-cluster">
                     <div class="study-selector-wrap">
@@ -123,6 +123,11 @@
                 </div>
 
                 <div class="repertoire-sidebar-col">
+                    <div id="mobileAnalysisDeckTabs" class="mobile-deck-tabs" role="tablist" aria-label="Analysis Panels">
+                        <button type="button" class="mobile-deck-tab active" data-analysis-panel="coach">Coach &amp; Engine</button>
+                        <button type="button" class="mobile-deck-tab" data-analysis-panel="sheet">Score Sheet</button>
+                    </div>
+
                     <!-- Guided Coach & MultiPV / Explorer Guidance -->
                     <div class="card-panel analysis-coach-card" id="analysisCoachCard">
                         <div class="panel-header">
@@ -165,7 +170,7 @@
                     </div>
 
                     <!-- Critical Moments + Annotated Score Sheet -->
-                    <div class="card-panel repertoire-sidebar-card">
+                    <div class="card-panel repertoire-sidebar-card" id="analysisScoreSheetCard">
                         <div class="panel-header">
                             <span class="panel-title">Score Sheet</span>
                             <button type="button" id="btnAnalysisAddOpeningPrefix" class="btn-secondary btn-xs" title="Load current position into sequence builder">+ Build Sequence Here</button>
@@ -178,7 +183,7 @@
         </section>
 
         <!-- REPERTOIRE BUILDER -->
-        <section id="viewRepertoire" class="view-section active">
+        <section id="viewRepertoire" class="view-section active" data-mobile-builder-panel="explorer">
             <div class="repertoire-top-bar">
                 <div class="toolbar-cluster">
                     <div class="repertoire-color-toggle">
@@ -354,6 +359,13 @@
 
                 <!-- Right: Explorer & Gaps / Games Deck -->
                 <div class="repertoire-sidebar-col">
+                    <div id="mobileBuilderDeckTabs" class="mobile-deck-tabs" role="tablist" aria-label="Builder Panels">
+                        <button type="button" class="mobile-deck-tab active" data-builder-panel="explorer">Explorer</button>
+                        <button type="button" class="mobile-deck-tab" data-builder-panel="gaps">Gaps <span id="mobileGapsTabCount" class="tab-count">0</span></button>
+                        <button type="button" class="mobile-deck-tab" data-builder-panel="games">Games <span id="mobileGamesTabCount" class="tab-count">0</span></button>
+                        <button type="button" class="mobile-deck-tab" data-builder-panel="notes">Line / Notes</button>
+                    </div>
+
                     <div class="card-panel repertoire-sidebar-card" id="repExplorerCard">
                         <div class="panel-header">
                             <div class="panel-header-left">
@@ -949,9 +961,9 @@
         </button>
     </nav>
 
-    <script src="/repertoire_builder.js?v=20261206_1"></script>
+    <script src="/repertoire_builder.js?v=20261206_2"></script>
     <script src="/repertoire_trainer.js?v=20261206_1"></script>
     <script src="/game_analysis.js?v=20261206_1"></script>
-    <script src="/app.js?v=20261206_2"></script>
+    <script src="/app.js?v=20261206_4"></script>
 </body>
 </html>

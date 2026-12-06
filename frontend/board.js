@@ -1123,12 +1123,12 @@ class InteractiveChessboard {
         const vh = window.innerHeight || 800;
         const vw = window.innerWidth || 1280;
         if (vw <= 960) {
-            // Mobile / Android portrait & tablet: edge-to-edge fit with subtle breathing room
-            const horizontalAllowance = vw <= 520 ? vw - 16 : vw - 36;
-            const verticalAllowance = Math.max(280, vh - 210);
-            return Math.max(260, Math.min(540, Math.round(Math.min(horizontalAllowance, verticalAllowance))));
+            // Mobile / Android portrait & tablet: size board so the entire view + deck fits scroll-free
+            const horizontalAllowance = vw <= 520 ? vw - 46 : vw - 64;
+            const verticalAllowance = Math.max(200, Math.round(vh * 0.325));
+            return Math.max(200, Math.min(460, Math.round(Math.min(horizontalAllowance, verticalAllowance))));
         }
-        const maxV = Math.max(300, vh - 235);
+        const maxV = Math.max(300, vh - 340);
         const maxH = vw > 1100 ? Math.max(360, vw - 580) : Math.max(300, vw - 60);
         const optimal = Math.min(maxV, maxH);
         return Math.max(300, Math.min(660, Math.round(optimal)));
@@ -1136,7 +1136,7 @@ class InteractiveChessboard {
 
     static setGlobalBoardSize(sizeInPx, persist = false) {
         if (typeof document === 'undefined') return;
-        const minClamp = (typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 520) ? 260 : 300;
+        const minClamp = (typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 960) ? 200 : 280;
         const clamped = Math.max(minClamp, Math.min(1000, Math.round(Number(sizeInPx) || 460)));
 
         if (document.documentElement && document.documentElement.style) {
@@ -1173,24 +1173,27 @@ class InteractiveChessboard {
         if (typeof document === 'undefined') return;
 
         const ideal = InteractiveChessboard.computeIdealBoardSize();
+        const isMobile = typeof window !== 'undefined' && (window.innerWidth || 1280) <= 960;
         const maxSafeV = (typeof window !== 'undefined' && window.innerHeight)
-            ? Math.max(320, window.innerHeight - 235)
+            ? (isMobile ? ideal : Math.max(280, window.innerHeight - 340))
             : 620;
         let applied = false;
 
-        try {
-            if (typeof localStorage !== 'undefined') {
-                const saved = localStorage.getItem('chess_board_size');
-                if (saved) {
-                    const parsed = parseInt(saved, 10);
-                    if (!isNaN(parsed) && parsed >= 300 && parsed <= 1000) {
-                        const safeSize = Math.min(parsed, maxSafeV);
-                        InteractiveChessboard.setGlobalBoardSize(safeSize, safeSize !== parsed);
-                        applied = true;
+        if (!isMobile) {
+            try {
+                if (typeof localStorage !== 'undefined') {
+                    const saved = localStorage.getItem('chess_board_size');
+                    if (saved) {
+                        const parsed = parseInt(saved, 10);
+                        if (!isNaN(parsed) && parsed >= 280 && parsed <= 1000) {
+                            const safeSize = Math.min(parsed, maxSafeV);
+                            InteractiveChessboard.setGlobalBoardSize(safeSize, safeSize !== parsed);
+                            applied = true;
+                        }
                     }
                 }
-            }
-        } catch (e) {}
+            } catch (e) {}
+        }
 
         if (!applied) {
             InteractiveChessboard.setGlobalBoardSize(ideal, false);
@@ -1279,7 +1282,7 @@ class InteractiveChessboard {
                     return;
                 }
                 const cur = InteractiveChessboard.getGlobalBoardSize();
-                const maxV = Math.max(300, (window.innerHeight || 800) - 235);
+                const maxV = Math.max(280, (window.innerHeight || 800) - 340);
                 if (cur > maxV) {
                     InteractiveChessboard.setGlobalBoardSize(maxV, false);
                 }

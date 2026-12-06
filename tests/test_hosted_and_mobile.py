@@ -91,10 +91,19 @@ class TestDirectionAAndMobileContracts(unittest.TestCase):
             'id="btnBackendUseAsusRobin"',
             'id="inputBoardTheme"',
             'class="mobile-bottom-nav"',
+            'id="mobileBuilderDeckTabs"',
+            'id="mobileAnalysisDeckTabs"',
         ):
             self.assertIn(needle, html, f"Missing expected mobile/telemetry hook: {needle}")
         for purged in ('id="navTabPlay"', 'id="viewPlay"', "live_play.js", 'id="mobilePlayLiveDot"'):
             self.assertNotIn(purged, html, f"Purged play hook still present: {purged}")
+
+    def test_mobile_css_locks_viewport_scroll_free(self):
+        with open(os.path.join(FRONTEND_DIR, "style.css"), encoding="utf-8") as fh:
+            css = fh.read()
+        self.assertIn("height: 100dvh;", css)
+        self.assertIn("grid-template-columns: repeat(3, 1fr);", css)
+        self.assertIn(".mobile-deck-tabs", css)
 
     def test_self_hosted_fonts_present(self):
         fonts_dir = os.path.join(FRONTEND_DIR, "assets", "fonts")
