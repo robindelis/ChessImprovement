@@ -2078,331 +2078,6 @@ input[type="checkbox"], input[type="radio"] {
    LIVE PLAY (LICHESS BOARD + CLOCKS) & STOCKFISH 19 GAME ANALYSIS
    ============================================================================= */
 
-.nav-tab.is-locked {
-    opacity: 0.38;
-    cursor: not-allowed;
-}
-
-.live-tab-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--accent-emerald);
-    margin-left: 5px;
-    vertical-align: middle;
-    box-shadow: 0 0 8px var(--accent-emerald);
-}
-
-.play-layout {
-    padding-top: 0.75rem;
-}
-
-.player-clock-bar {
-    width: var(--board-size);
-    max-width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.42rem 0.75rem;
-}
-
-.player-clock-ident {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
-}
-
-.player-clock-name {
-    font-weight: 700;
-    font-size: 0.9rem;
-    color: var(--text-primary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.digital-clock {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 1.28rem;
-    font-weight: 800;
-    padding: 0.22rem 0.65rem;
-    border-radius: var(--radius-sm);
-    background: var(--bg-dark);
-    border: 1px solid var(--border-color);
-    color: var(--text-secondary);
-    min-width: 88px;
-    text-align: right;
-    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
-}
-
-.digital-clock.is-active {
-    background: rgba(242, 184, 75, 0.14);
-    border-color: var(--accent-amber);
-    color: var(--accent-amber);
-    box-shadow: 0 0 14px rgba(242, 184, 75, 0.16);
-}
-
-.digital-clock.is-low {
-    background: rgba(242, 95, 92, 0.20);
-    border-color: var(--accent-crimson);
-    color: #FCA5A5;
-}
-
-.play-auth-gate {
-    padding: 0.65rem 0.85rem;
-    border-color: rgba(79, 156, 249, 0.4);
-}
-.play-auth-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.65rem;
-    font-size: 0.82rem;
-}
-
-.play-challenges-strip {
-    padding: 0.55rem 0.75rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-}
-.challenge-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    font-size: 0.8rem;
-}
-.challenge-item-btns {
-    display: flex;
-    gap: 0.35rem;
-}
-
-.play-lobby-card, .play-game-card {
-    display: flex;
-    flex-direction: column;
-}
-
-.play-lobby-body {
-    padding: 0.85rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.8rem;
-}
-
-.play-options-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-}
-
-.play-mode-pane {
-    display: flex;
-    flex-direction: column;
-    gap: 0.7rem;
-}
-
-.seek-speed-filters {
-    display: flex;
-    gap: 0.35rem;
-    margin-bottom: 0.45rem;
-    flex-wrap: wrap;
-}
-
-.play-rating-range-row {
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-    padding: 0.6rem 0.75rem;
-    background: var(--bg-panel);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    margin-bottom: 0.45rem;
-}
-
-.range-label-group {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-}
-
-.range-title {
-    font-size: 0.78rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-muted);
-}
-
-.range-bracket-badge {
-    font-size: 0.78rem;
-    color: var(--accent-primary);
-    background: var(--accent-primary-glow);
-    padding: 0.15rem 0.5rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid rgba(91, 155, 213, 0.25);
-}
-
-.range-controls-cluster {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-}
-
-.range-stepper-cluster {
-    display: inline-flex;
-    align-items: center;
-    background: var(--bg-dark);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-}
-
-.range-step-btn {
-    appearance: none;
-    border: none;
-    background: transparent;
-    color: var(--text-primary);
-    font-family: var(--font-mono);
-    font-size: 0.95rem;
-    font-weight: 700;
-    width: 28px;
-    height: 28px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.14s ease, color 0.14s ease;
-}
-
-.range-step-btn:hover {
-    background: var(--bg-card-hover);
-    color: var(--accent-primary);
-}
-
-.range-step-btn:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
-}
-
-.range-delta-value {
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
-    font-weight: 700;
-    padding: 0 0.45rem;
-    min-width: 48px;
-    text-align: center;
-    color: var(--text-primary);
-}
-
-.range-preset-toggle {
-    display: inline-flex;
-    gap: 0.2rem;
-}
-
-.range-preset-toggle .rep-toggle-btn {
-    padding: 0.22rem 0.5rem;
-    font-size: 0.74rem;
-}
-
-.play-pool-info-hint {
-    font-size: 0.72rem;
-    color: var(--text-muted);
-    line-height: 1.35;
-    padding: 0.45rem 0.6rem;
-    background: rgba(255, 255, 255, 0.03);
-    border-radius: var(--radius-sm);
-    border-left: 3px solid var(--accent-primary);
-}
-
-.seek-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.55rem;
-}
-
-.seek-tile {
-    appearance: none;
-    background: var(--bg-panel);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    padding: 0.85rem 0.45rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.2rem;
-    cursor: pointer;
-    color: var(--text-primary);
-    transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
-}
-.seek-tile:hover {
-    background: var(--bg-card-hover);
-    border-color: var(--accent-primary);
-}
-.seek-tile.is-seeking {
-    background: var(--accent-primary-glow);
-    border-color: var(--accent-primary);
-}
-.seek-tc {
-    font-family: var(--font-mono);
-    font-size: 1.05rem;
-    font-weight: 800;
-}
-.seek-cat {
-    font-size: 0.72rem;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    font-weight: 600;
-}
-.seek-cat.cat-bullet {
-    color: #f59e0b;
-}
-.seek-cat.cat-blitz {
-    color: #eab308;
-}
-.seek-cat.cat-rapid {
-    color: #10b981;
-}
-.seek-cat.cat-classical {
-    color: #60a5fa;
-}
-
-.play-seeking-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.55rem 0.75rem;
-    background: var(--bg-dark);
-    border: 1px solid var(--accent-primary);
-    border-radius: var(--radius-sm);
-}
-.play-seeking-left {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.play-draw-offer-strip {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.45rem 0.8rem;
-    background: rgba(91, 155, 213, 0.14);
-    border-bottom: 1px solid var(--border-color);
-    font-size: 0.8rem;
-}
-.play-draw-actions {
-    display: flex;
-    gap: 0.35rem;
-}
-
 .score-sheet-grid {
     display: flex;
     flex-direction: column;
@@ -2410,10 +2085,6 @@ input[type="checkbox"], input[type="radio"] {
     overflow-y: auto;
     font-family: var(--font-mono);
     font-size: 0.8rem;
-}
-.play-move-sheet {
-    min-height: 240px;
-    max-height: 360px;
 }
 .score-row {
     display: grid;
@@ -2450,32 +2121,6 @@ input[type="checkbox"], input[type="radio"] {
     color: var(--accent-hover);
     font-weight: 700;
 }
-
-.play-controls-footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.45rem;
-    padding: 0.65rem 0.8rem;
-    border-top: 1px solid var(--border-color);
-}
-.play-finished-footer {
-    display: flex;
-    flex-direction: column;
-    gap: 0.55rem;
-    padding: 0.75rem 0.85rem;
-    border-top: 1px solid var(--border-color);
-    background: rgba(79, 156, 249, 0.06);
-}
-.play-result-headline {
-    font-weight: 700;
-    font-size: 0.92rem;
-    color: var(--text-primary);
-}
-.play-finished-btns {
-    display: flex;
-    gap: 0.45rem;
-}
-.play-finished-btns .btn-primary { flex: 1; }
 
 /* Promotion Chooser Popover */
 .promo-chooser-overlay {
@@ -2690,14 +2335,6 @@ input[type="checkbox"], input[type="radio"] {
 .tag-mistake { background: rgba(245, 158, 11, 0.18); color: var(--accent-amber); }
 .tag-inacc { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
 
-.settings-oauth-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem;
-    flex-wrap: wrap;
-}
-
 .settings-server-field {
     padding: 0.7rem 0.8rem;
     background: var(--bg-dark);
@@ -2745,7 +2382,7 @@ input[type="checkbox"], input[type="radio"] {
         bottom: 0;
         z-index: 70;
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(3, 1fr);
         height: calc(var(--mobile-nav-height) + var(--safe-bottom));
         padding: 0.3rem 0.4rem calc(0.35rem + var(--safe-bottom));
         background: rgba(14, 17, 22, 0.96);
@@ -2838,10 +2475,6 @@ input[type="checkbox"], input[type="radio"] {
         flex-wrap: wrap;
         gap: 0.35rem;
     }
-    .player-clock-bar {
-        width: 100%;
-        max-width: var(--board-size);
-    }
     .repertoire-sidebar-col,
     .drill-sidebar {
         width: 100%;
@@ -2850,9 +2483,6 @@ input[type="checkbox"], input[type="radio"] {
     .trainer-stats-strip {
         justify-content: space-between;
         width: 100%;
-    }
-    .seek-grid {
-        grid-template-columns: repeat(2, 1fr);
     }
     .studio-modal {
         width: calc(100vw - 1.25rem);
@@ -2884,10 +2514,5 @@ input[type="checkbox"], input[type="radio"] {
     }
     .btn-primary, .btn-secondary, .btn-danger {
         min-height: 36px;
-    }
-    .digital-clock {
-        font-size: 1.08rem;
-        min-width: 74px;
-        padding: 0.18rem 0.5rem;
     }
 }

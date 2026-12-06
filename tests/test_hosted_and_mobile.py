@@ -91,9 +91,10 @@ class TestDirectionAAndMobileContracts(unittest.TestCase):
             'id="btnBackendUseAsusRobin"',
             'id="inputBoardTheme"',
             'class="mobile-bottom-nav"',
-            'id="mobilePlayLiveDot"',
         ):
             self.assertIn(needle, html, f"Missing expected mobile/telemetry hook: {needle}")
+        for purged in ('id="navTabPlay"', 'id="viewPlay"', "live_play.js", 'id="mobilePlayLiveDot"'):
+            self.assertNotIn(purged, html, f"Purged play hook still present: {purged}")
 
     def test_self_hosted_fonts_present(self):
         fonts_dir = os.path.join(FRONTEND_DIR, "assets", "fonts")

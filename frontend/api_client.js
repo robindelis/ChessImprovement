@@ -484,7 +484,7 @@
                         openSheet.classList.remove('mobile-filters-open');
                         return;
                     }
-                    if (global.app && global.app.currentTab !== 'repertoire' && !global.app.fairPlayLocked) {
+                    if (global.app && global.app.currentTab !== 'repertoire') {
                         global.app.showTab('repertoire');
                         return;
                     }

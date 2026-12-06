@@ -6,14 +6,14 @@ import os
 import re
 import socket
 import time
-from typing import Any, Dict, List, Literal, Optional, Union
+from typing import Any, Dict, List, Literal, Optional
 
 import chess
 from fastapi import FastAPI, HTTPException, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 from starlette.datastructures import MutableHeaders
 from starlette.routing import Match
 
@@ -41,13 +41,7 @@ from backend.game_analysis import (
     save_sequence_to_repertoire,
     stream_game_analysis,
 )
-from backend.lichess_auth import (
-    complete_oauth_pkce,
-    inspect_token_capabilities,
-    start_oauth_pkce,
-)
 from backend.lichess_client import DEFAULT_PERF_TYPES, LichessClient
-from backend.live_play import LivePlayError, LivePlayManager
 from backend.openings import OpeningBook
 from backend.repertoire import RepertoireManager, extract_player_info, normalize_fen
 
@@ -481,13 +475,7 @@ class LocalBoundaryMiddleware:
             )
             return
 
-        is_oauth_callback_nav = (
-            method == "GET"
-            and scope.get("path") == "/api/auth/lichess/callback"
-            and (headers.get("sec-fetch-mode") or "").strip().lower() in ("navigate", "")
-            and not origin
-        )
-        if fetch_site and fetch_site not in ALLOWED_FETCH_SITES and not is_oauth_callback_nav and not explicit_allowed_origin:
+        if fetch_site and fetch_site not in ALLOWED_FETCH_SITES and not explicit_allowed_origin:
             logger.warning("Refused %s %s: Sec-Fetch-Site %r", method, scope.get("path"), fetch_site)
             await self._respond(
                 send_with_security_headers,
@@ -612,22 +600,12 @@ def startup_event():
 
 @app.on_event("shutdown")
 async def shutdown_event():
-    LivePlayManager.get_instance().shutdown()
     evaluator = AsyncEngineEvaluator.get_instance()
     await evaluator.close()
     try:
         get_sync_engine_pool().close_all()
     except Exception:
         logger.exception("Closing the sync engine pool failed")
-
-
-def _enforce_fair_play() -> None:
-    """Reject repertoire/explorer/engine queries while a live Lichess game is active."""
-    if LivePlayManager.get_instance().is_live_game_active():
-        raise HTTPException(
-            status_code=409,
-            detail="Fair-Play Lock: Repertoire and engine tools are disabled during an active live game.",
-        )
 
 
 # --------------------------------------------------------------------------- #
@@ -657,56 +635,6 @@ class SettingsPayload(BaseModel):
     gap_threshold: Optional[float] = Field(None, ge=0.1, le=100.0, allow_inf_nan=False)
     sync_perf_types: Optional[str] = Field(None, max_length=120)
     analysis_depth: Optional[int] = Field(None, ge=MIN_ANALYSIS_DEPTH, le=MAX_ANALYSIS_DEPTH)
-
-
-class PlaySeekPayload(BaseModel):
-    minutes: Union[int, float] = Field(10, ge=0.5, le=180)
-    increment: int = Field(0, ge=0, le=180)
-    rated: bool = True
-    color: Literal["white", "black", "random"] = "random"
-    rating_range: Optional[str] = Field(None, max_length=32)
-
-    @field_validator("rating_range")
-    @classmethod
-    def validate_rating_range(cls, v: Optional[str]) -> Optional[str]:
-        if v is None:
-            return None
-        v = v.strip()
-        if not v:
-            return None
-        parts = v.split("-")
-        if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit():
-            raise ValueError("rating_range must be formatted as 'min-max' (e.g. '1945-2045')")
-        min_r, max_r = int(parts[0]), int(parts[1])
-        if min_r < 400 or max_r > 3500 or min_r > max_r:
-            raise ValueError("rating_range must be between 400 and 3500 with min <= max")
-        return f"{min_r}-{max_r}"
-
-
-class PlayChallengePayload(BaseModel):
-    mode: Literal["ai", "user"] = "ai"
-    ai_level: int = Field(5, ge=1, le=8)
-    username: Optional[str] = Field("", max_length=MAX_USERNAME_LEN)
-    clock_limit_sec: int = Field(600, ge=30, le=10800)
-    increment_sec: int = Field(0, ge=0, le=180)
-    rated: bool = False
-    color: Literal["white", "black", "random"] = "random"
-
-
-class PlayChallengeRespondPayload(BaseModel):
-    challenge_id: str = Field(..., min_length=1, max_length=64)
-    accept: bool = True
-
-
-class PlayMovePayload(BaseModel):
-    game_id: str = Field(..., min_length=1, max_length=64)
-    move_uci: str = Field(..., min_length=4, max_length=MAX_UCI_LEN)
-    offer_draw: bool = False
-
-
-class PlayActionPayload(BaseModel):
-    game_id: str = Field(..., min_length=1, max_length=64)
-    action: Literal["abort", "resign", "draw_offer", "draw_accept", "draw_decline", "claim_victory", "dismiss"]
 
 
 class SequencePreviewPayload(BaseModel):
@@ -1081,7 +1009,6 @@ def explore_position_2000(
     ratings: str = Query("2000,2200,2500"),
     color: Literal["white", "black"] = Query("white"),
 ):
-    _enforce_fair_play()
     if not is_valid_fen(fen):
         raise HTTPException(status_code=400, detail="Invalid FEN string")
     return RepertoireManager.get_instance().get_candidate_moves_2000(fen, ratings=ratings, color=color)
@@ -1094,7 +1021,6 @@ def get_repertoire_tree(
     min_games: int = Query(30, ge=0),
     include_patched: bool = Query(False),
 ):
-    _enforce_fair_play()
     return RepertoireManager.get_instance().get_repertoire_tree(
         color, gap_threshold=threshold, min_games=min_games, include_patched=include_patched
     )
@@ -1310,7 +1236,6 @@ async def stream_position_eval(
     depth: int = Query(16, ge=1, le=30),
     multipv: int = Query(1, ge=1, le=5),
 ):
-    _enforce_fair_play()
     if not is_valid_fen(fen):
         raise HTTPException(status_code=400, detail="Invalid FEN string")
     evaluator = AsyncEngineEvaluator.get_instance()
@@ -1353,7 +1278,6 @@ def get_next_repertoire_drill(
     index: Optional[int] = Query(None, ge=0, le=10000),
     game_id: Optional[str] = Query(None, max_length=64),
 ):
-    _enforce_fair_play()
     if mode == "deviations":
         recent_list = [x.strip() for x in (recent_ids or "").split(",") if x.strip()]
         dev_color = None if color in ("mixed", "both", "all") else color
@@ -1381,7 +1305,6 @@ def get_next_repertoire_drill(
 
 @app.post("/api/repertoire/train/attempt")
 def evaluate_repertoire_attempt(payload: TrainerMovePayload):
-    _enforce_fair_play()
     if not is_valid_fen(payload.current_fen):
         raise HTTPException(status_code=400, detail="Invalid FEN string")
     filter_val = payload.study_name or payload.opening_filter
@@ -1480,141 +1403,6 @@ def reset_repertoire_deviations_endpoint():
 
 
 # --------------------------------------------------------------------------- #
-# Lichess OAuth2 PKCE & Live Board API Endpoints
-# --------------------------------------------------------------------------- #
-
-
-@app.get("/api/auth/lichess/status")
-def get_lichess_auth_status():
-    return inspect_token_capabilities()
-
-
-@app.post("/api/auth/lichess/start")
-def start_lichess_oauth(request: Request):
-    public_base = (os.environ.get("CHESS_PUBLIC_BASE_URL") or "").strip().rstrip("/")
-    if public_base:
-        redirect_uri = f"{public_base}/api/auth/lichess/callback"
-    else:
-        host = request.headers.get("host") or "127.0.0.1:38281"
-        redirect_uri = f"http://{host}/api/auth/lichess/callback"
-    return start_oauth_pkce(redirect_uri=redirect_uri)
-
-
-@app.get("/api/auth/lichess/callback")
-def lichess_oauth_callback(code: str = Query(""), state: str = Query(""), error: str = Query("")):
-    if error:
-        ok, msg, username = False, f"Lichess authorization canceled ({error}).", None
-    else:
-        ok, msg, username = complete_oauth_pkce(code=code, state=state)
-
-    safe_title = "Connected to Lichess" if ok else "Lichess Connection Failed"
-    accent = "#38D996" if ok else "#F25F5C"
-    safe_user = re.sub(r"[^A-Za-z0-9_\-]", "", username or "")
-    safe_msg = (
-        f"Signed in as {safe_user}. Return to Repertoire Studio."
-        if ok and safe_user
-        else re.sub(r"[<>\"'&]", "", msg)[:180]
-    )
-    html = f"""<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{safe_title}</title>
-<style>
-body {{ background:#0E1116; color:#ECF2F8; font-family:system-ui,sans-serif; display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; padding:1rem; }}
-.card {{ background:#161B22; border:1px solid rgba(210,224,240,0.14); border-radius:12px; padding:2rem 2.2rem; text-align:center; max-width:420px; width:100%; }}
-h2 {{ color:{accent}; margin:0 0 0.6rem; font-size:1.2rem; }}
-p {{ color:#93A4B8; margin:0 0 1.25rem; font-size:0.92rem; }}
-a {{ display:inline-block; background:#4F9CF9; color:#08111F; font-weight:700; text-decoration:none; padding:0.55rem 1.2rem; border-radius:8px; }}
-</style></head>
-<body><div class="card"><h2>{safe_title}</h2><p>{safe_msg}</p><a href="/">Open Studio</a></div></body>
-</html>"""
-    return HTMLResponse(content=html, status_code=200 if ok else 400)
-
-
-@app.get("/api/play/state")
-def get_live_play_state():
-    return LivePlayManager.get_instance().snapshot()
-
-
-@app.get("/api/play/stream")
-async def stream_live_play(request: Request):
-    mgr = LivePlayManager.get_instance()
-    return StreamingResponse(
-        mgr.stream_events(request=request),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
-    )
-
-
-@app.post("/api/play/seek")
-def start_live_seek(payload: PlaySeekPayload):
-    try:
-        return LivePlayManager.get_instance().start_seek(
-            minutes=payload.minutes,
-            increment=payload.increment,
-            rated=payload.rated,
-            color=payload.color,
-            rating_range=payload.rating_range,
-        )
-    except LivePlayError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc))
-
-
-@app.post("/api/play/seek/cancel")
-def cancel_live_seek():
-    return LivePlayManager.get_instance().cancel_seek()
-
-
-@app.post("/api/play/challenge")
-def create_live_challenge(payload: PlayChallengePayload):
-    try:
-        return LivePlayManager.get_instance().create_challenge(
-            mode=payload.mode,
-            ai_level=payload.ai_level,
-            username=payload.username or "",
-            clock_limit_sec=payload.clock_limit_sec,
-            increment_sec=payload.increment_sec,
-            rated=payload.rated,
-            color=payload.color,
-        )
-    except LivePlayError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc))
-
-
-@app.post("/api/play/challenge/respond")
-def respond_live_challenge(payload: PlayChallengeRespondPayload):
-    try:
-        return LivePlayManager.get_instance().respond_challenge(
-            challenge_id=payload.challenge_id,
-            accept=payload.accept,
-        )
-    except LivePlayError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc))
-
-
-@app.post("/api/play/move")
-def submit_live_move(payload: PlayMovePayload):
-    try:
-        return LivePlayManager.get_instance().submit_move(
-            game_id=payload.game_id,
-            move_uci=payload.move_uci,
-            offer_draw=payload.offer_draw,
-        )
-    except LivePlayError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc))
-
-
-@app.post("/api/play/action")
-def submit_live_action(payload: PlayActionPayload):
-    try:
-        return LivePlayManager.get_instance().game_action(
-            game_id=payload.game_id,
-            action=payload.action,
-        )
-    except LivePlayError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc))
-
-
-# --------------------------------------------------------------------------- #
 # Full-Game Stockfish 19 Analysis & Guided Repertoire Sequence Endpoints
 # --------------------------------------------------------------------------- #
 
@@ -1626,7 +1414,6 @@ def get_game_analysis(
     force: bool = Query(False),
     cached_only: bool = Query(False),
 ):
-    _enforce_fair_play()
     if cached_only:
         with closing_db() as conn:
             row = conn.execute("SELECT * FROM games WHERE id = ?", (game_id,)).fetchone()
@@ -1679,7 +1466,6 @@ async def stream_full_game_analysis(
     depth: Optional[int] = Query(None, ge=MIN_ANALYSIS_DEPTH, le=MAX_ANALYSIS_DEPTH),
     force: bool = Query(False),
 ):
-    _enforce_fair_play()
     return StreamingResponse(
         stream_game_analysis(game_id=game_id, depth=depth, force=force, request=request),
         media_type="text/event-stream",
@@ -1689,7 +1475,6 @@ async def stream_full_game_analysis(
 
 @app.post("/api/analysis/preview_sequence")
 def preview_analysis_sequence(payload: SequencePreviewPayload):
-    _enforce_fair_play()
     try:
         return preview_sequence_for_repertoire(repertoire=payload.repertoire, moves=payload.moves)
     except ValueError as exc:
@@ -1698,7 +1483,6 @@ def preview_analysis_sequence(payload: SequencePreviewPayload):
 
 @app.post("/api/analysis/save_sequence")
 def save_analysis_sequence(payload: SequenceSavePayload):
-    _enforce_fair_play()
     try:
         return save_sequence_to_repertoire(
             repertoire=payload.repertoire,

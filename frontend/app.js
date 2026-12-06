@@ -3,8 +3,6 @@ class ChessApp {
     constructor() {
         this.currentTab = 'repertoire';
         this.account = null;
-        this.fairPlayLocked = false;
-        this.activeLiveGameId = null;
 
         this._applySavedBoardTheme();
         this._bindUI();
@@ -69,11 +67,6 @@ class ChessApp {
             });
         }
 
-        const btnOAuth = document.getElementById('btnSettingsOAuthLichess');
-        if (btnOAuth) {
-            btnOAuth.addEventListener('click', () => this.startLichessOAuth());
-        }
-
         const btnAsusPreset = document.getElementById('btnBackendUseAsusRobin');
         if (btnAsusPreset) {
             btnAsusPreset.addEventListener('click', () => {
@@ -100,15 +93,7 @@ class ChessApp {
         window.addEventListener('chess:backend-reconnected', (ev) => {
             const host = (ev && ev.detail && ev.detail.host) || 'backend';
             this.loadAccount();
-            window.livePlay?.refreshAuthStatus?.();
-            window.livePlay?.connectStream?.();
             window.showToast?.(`Connected to ${host}`, '#38D996', 2600);
-        });
-
-        window.addEventListener('focus', () => {
-            if (this._awaitingOAuth) {
-                this._checkOAuthCompletion();
-            }
         });
 
         if (window.desktopApp && typeof window.desktopApp.onSyncGames === 'function') {
@@ -135,79 +120,9 @@ class ChessApp {
         }
     }
 
-    setFairPlayLock(locked, gameId = null) {
-        this.fairPlayLocked = Boolean(locked);
-        this.activeLiveGameId = gameId;
-        document.querySelectorAll('.nav-tab').forEach(t => {
-            const tab = t.dataset.tab;
-            const disabled = this.fairPlayLocked && tab !== 'play';
-            t.classList.toggle('is-locked', disabled);
-        });
-    }
-
-    async startLichessOAuth() {
-        try {
-            const res = await fetch('/api/auth/lichess/start', { method: 'POST' });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            const data = await res.json();
-            if (data.auth_url) {
-                this._awaitingOAuth = true;
-                const capBrowser = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser;
-                if (capBrowser && typeof capBrowser.open === 'function') {
-                    await capBrowser.open({ url: data.auth_url });
-                } else {
-                    const link = document.createElement('a');
-                    link.href = data.auth_url;
-                    link.target = '_blank';
-                    link.rel = 'noopener noreferrer';
-                    document.body.appendChild(link);
-                    link.click();
-                    link.remove();
-                }
-                window.showToast?.('Authorize in your browser, then return here.', '#4F9CF9', 5000);
-            }
-        } catch (e) {
-            window.showToast?.(`Could not start Lichess login: ${e.message}`, '#ef4444');
-        }
-    }
-
-    async _checkOAuthCompletion() {
-        try {
-            const res = await fetch('/api/auth/lichess/status');
-            if (!res.ok) return;
-            const st = await res.json();
-            if (st.connected && st.can_play) {
-                this._awaitingOAuth = false;
-                await this.loadAccount();
-                await window.livePlay?.refreshAuthStatus();
-                this._updateScopeBadge(st);
-                window.showToast?.(`Connected to Lichess as ${st.username}`, '#34d399');
-            }
-        } catch (_) {}
-    }
-
-    _updateScopeBadge(st) {
-        const badge = document.getElementById('settingsScopeBadge');
-        if (!badge || !st) return;
-        if (!st.connected) {
-            badge.textContent = 'Not connected';
-            badge.className = 'muted-tag';
-        } else if (st.can_play) {
-            badge.textContent = `✓ ${st.username} (Play ready)`;
-            badge.className = 'muted-tag text-emerald';
-        } else {
-            badge.textContent = `${st.username} (Missing board:play)`;
-            badge.className = 'muted-tag text-amber';
-        }
-    }
-
     showTab(tabName) {
         if (tabName === 'settings') {
             this.openSettingsModal();
-            return;
-        }
-        if (this.fairPlayLocked && tabName !== 'play') {
-            window.showToast?.('Fair-Play Lock: Repertoire & Engine tools unlock as soon as your live game finishes.', '#f59e0b', 3500);
             return;
         }
         this.currentTab = tabName;
@@ -217,11 +132,7 @@ class ChessApp {
 
         document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
 
-        if (tabName === 'play') {
-            const viewPlay = document.getElementById('viewPlay');
-            if (viewPlay) viewPlay.classList.add('active');
-            window.livePlay?.refreshAuthStatus();
-        } else if (tabName === 'analysis') {
+        if (tabName === 'analysis') {
             const viewAnalysis = document.getElementById('viewAnalysis');
             if (viewAnalysis) viewAnalysis.classList.add('active');
             window.gameAnalysis?.onShowTab();
@@ -307,10 +218,6 @@ class ChessApp {
                 const analysisBarSel = document.getElementById('analysisDepthSelect');
                 if (analysisBarSel) analysisBarSel.value = String(data.analysis_depth);
             }
-            fetch('/api/auth/lichess/status')
-                .then(r => r.ok ? r.json() : null)
-                .then(st => { if (st) this._updateScopeBadge(st); })
-                .catch(() => {});
             if (data.sync_perf_types) {
                 const types = data.sync_perf_types.split(',').map(s => s.trim().toLowerCase());
                 const checkboxMap = {
@@ -417,7 +324,6 @@ class ChessApp {
         }
         this.closeSettingsModal();
         await this.loadAccount();
-        await window.livePlay?.refreshAuthStatus();
     }
 }
 

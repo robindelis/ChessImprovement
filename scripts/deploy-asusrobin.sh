@@ -24,7 +24,7 @@ tar -czf - -C "$REPO_ROOT" \
   --exclude='__pycache__' \
   --exclude='*.pyc' \
   backend frontend openings_data start.py scripts/asusrobin/run_backend.sh \
-  | ssh "$SSH_HOST" "wsl -d ${WSL_DISTRO} -- bash -lc 'set -e; tar -xzf - -C ${WSL_DIR}; cp ${WSL_DIR}/scripts/asusrobin/run_backend.sh ${WSL_DIR}/run_backend.sh; chmod +x ${WSL_DIR}/run_backend.sh'"
+  | ssh "$SSH_HOST" "wsl -d ${WSL_DISTRO} -- bash -lc 'set -e; tar -xzf - -C ${WSL_DIR}; rm -f ${WSL_DIR}/backend/live_play.py ${WSL_DIR}/backend/lichess_auth.py ${WSL_DIR}/frontend/live_play.js; cp ${WSL_DIR}/scripts/asusrobin/run_backend.sh ${WSL_DIR}/run_backend.sh; chmod +x ${WSL_DIR}/run_backend.sh'"
 
 # Sync Stockfish 19 binary if missing on AsusRobin
 HAS_SF="$(ssh "$SSH_HOST" "wsl -d ${WSL_DISTRO} -- bash -lc 'test -x ${WSL_DIR}/bin/stockfish/stockfish-linux-x86-64-universal && echo yes || echo no'" | tr -d '\r\n')"

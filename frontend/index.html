@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#0E1116">
     <title>Repertoire Studio</title>
     <link rel="stylesheet" href="/assets/fonts/fonts.css">
-    <link rel="stylesheet" href="/style.css?v=20261206_1">
-    <script src="/api_client.js?v=20261206_1"></script>
+    <link rel="stylesheet" href="/style.css?v=20261206_2">
+    <script src="/api_client.js?v=20261206_2"></script>
     <script src="/vendor/chess.min.js"></script>
     <script src="/audio.js?v=20260924_2"></script>
     <script src="/board.js?v=20261206_1"></script>
@@ -20,9 +20,6 @@
         </div>
 
         <nav class="studio-tabs" aria-label="Workspace">
-            <button class="nav-tab" data-tab="play" id="navTabPlay" type="button">
-                Play <span id="navPlayLiveDot" class="live-tab-dot" style="display:none;" aria-hidden="true"></span>
-            </button>
             <button class="nav-tab" data-tab="analysis" id="navTabAnalysis" type="button">Analysis</button>
             <button class="nav-tab active" data-tab="repertoire" id="navTabBuilder" type="button">Builder</button>
             <button class="nav-tab" data-tab="rep-trainer" id="navTabTrainer" type="button">Trainer</button>
@@ -48,244 +45,6 @@
     </header>
 
     <main class="studio-main">
-        <!-- LIVE PLAY (LICHESS BOARD + CLOCKS) -->
-        <section id="viewPlay" class="view-section">
-            <div class="repertoire-layout play-layout">
-                <div class="repertoire-board-col">
-                    <div class="player-clock-bar card-panel" id="playTopBar">
-                        <div class="player-clock-ident">
-                            <span class="swatch swatch-black" id="playTopSwatch"></span>
-                            <span class="player-clock-name" id="playTopName">Opponent</span>
-                            <span class="rating-pill" id="playTopRating">--</span>
-                        </div>
-                        <div class="digital-clock" id="playTopClock">10:00</div>
-                    </div>
-
-                    <div id="playBoard"></div>
-
-                    <div class="player-clock-bar card-panel" id="playBottomBar">
-                        <div class="player-clock-ident">
-                            <span class="swatch swatch-white" id="playBottomSwatch"></span>
-                            <span class="player-clock-name" id="playBottomName">You</span>
-                            <span class="rating-pill" id="playBottomRating">--</span>
-                        </div>
-                        <div class="digital-clock" id="playBottomClock">10:00</div>
-                    </div>
-
-                    <div class="board-transport-row">
-                        <div class="transport-cluster">
-                            <button id="btnPlayFlip" class="btn-secondary btn-sm" type="button">Flip</button>
-                        </div>
-                        <div class="transport-cluster">
-                            <div class="board-size-control-group">
-                                <button type="button" class="btn-board-size btn-board-size-dec" title="Smaller board">−</button>
-                                <span id="playBoardSizeLabel" class="board-size-display-val">---</span>
-                                <button type="button" class="btn-board-size btn-board-size-inc" title="Larger board">+</button>
-                                <button type="button" class="btn-board-size btn-board-size-fit" title="Fit to window">Fit</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="repertoire-sidebar-col">
-                    <!-- Auth Warning Banner (when missing board:play) -->
-                    <div id="playAuthGate" class="card-panel play-auth-gate" style="display:none;">
-                        <div class="play-auth-row">
-                            <span id="playAuthGateMsg">Connect Lichess with Play permission</span>
-                            <button id="btnPlayConnectLichess" type="button" class="btn-primary btn-sm">Sign in with Lichess</button>
-                        </div>
-                    </div>
-
-                    <!-- Incoming Challenges Strip -->
-                    <div id="playIncomingChallenges" class="card-panel play-challenges-strip" style="display:none;"></div>
-
-                    <!-- Lobby Card -->
-                    <div id="playLobbyCard" class="card-panel play-lobby-card">
-                        <div class="panel-header">
-                            <div class="repertoire-color-toggle">
-                                <button type="button" class="rep-toggle-btn active" id="btnPlayTabPool" data-mode="pool">Quick Pairing</button>
-                                <button type="button" class="rep-toggle-btn" id="btnPlayTabAi" data-mode="ai">vs Stockfish</button>
-                                <button type="button" class="rep-toggle-btn" id="btnPlayTabUser" data-mode="user">Challenge</button>
-                            </div>
-                            <span id="playLobbyStatus" class="mono-muted">Lichess</span>
-                        </div>
-
-                        <div class="play-lobby-body">
-                            <div class="play-options-bar">
-                                <div class="repertoire-color-toggle" id="playRatedToggleWrap">
-                                    <button type="button" class="rep-toggle-btn active" id="btnPlayRated" data-rated="true">Rated</button>
-                                    <button type="button" class="rep-toggle-btn" id="btnPlayCasual" data-rated="false">Casual</button>
-                                </div>
-                                <div class="repertoire-color-toggle">
-                                    <button type="button" class="rep-toggle-btn" id="btnPlayColorWhite" data-color="white" title="White">W</button>
-                                    <button type="button" class="rep-toggle-btn active" id="btnPlayColorRandom" data-color="random" title="Random">±</button>
-                                    <button type="button" class="rep-toggle-btn" id="btnPlayColorBlack" data-color="black" title="Black">B</button>
-                                </div>
-                            </div>
-
-                            <!-- Active Online Pool Matchmaking (Rapid & Classical) -->
-                            <div id="playModePool" class="play-mode-pane">
-                                <div class="seek-speed-filters" id="playSeekFilters">
-                                    <button type="button" class="rep-toggle-btn active" data-filter="all">All</button>
-                                    <button type="button" class="rep-toggle-btn" data-filter="rapid">Rapid</button>
-                                    <button type="button" class="rep-toggle-btn" data-filter="classical">Classical</button>
-                                </div>
-
-                                <div class="play-rating-range-row" id="playRatingRangeRow">
-                                    <div class="range-label-group">
-                                        <span class="range-title">Opponent Rating</span>
-                                        <span id="playRatingRangeDisplay" class="range-bracket-badge mono-bold">&plusmn;50 (1945&ndash;2045)</span>
-                                    </div>
-                                    <div class="range-controls-cluster">
-                                        <div class="range-stepper-cluster">
-                                            <button type="button" id="btnPlayRangeMinus" class="range-step-btn" title="Decrease rating range (&minus;25)">&minus;</button>
-                                            <span id="playRangeDeltaLabel" class="range-delta-value">&plusmn;50</span>
-                                            <button type="button" id="btnPlayRangePlus" class="range-step-btn" title="Increase rating range (+25)">+</button>
-                                        </div>
-                                        <div class="repertoire-color-toggle range-preset-toggle" id="playRangePresets">
-                                            <button type="button" class="rep-toggle-btn" data-range="25">&plusmn;25</button>
-                                            <button type="button" class="rep-toggle-btn active" data-range="50">&plusmn;50</button>
-                                            <button type="button" class="rep-toggle-btn" data-range="100">&plusmn;100</button>
-                                            <button type="button" class="rep-toggle-btn" data-range="200">&plusmn;200</button>
-                                            <button type="button" class="rep-toggle-btn" data-range="any">Any</button>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="seek-grid" id="playSeekGrid">
-                                    <button type="button" class="seek-tile" data-min="10" data-inc="0" data-speed="rapid">
-                                        <span class="seek-tc">10 + 0</span>
-                                        <span class="seek-cat cat-rapid">Rapid</span>
-                                    </button>
-                                    <button type="button" class="seek-tile" data-min="10" data-inc="5" data-speed="rapid">
-                                        <span class="seek-tc">10 + 5</span>
-                                        <span class="seek-cat cat-rapid">Rapid</span>
-                                    </button>
-                                    <button type="button" class="seek-tile" data-min="15" data-inc="10" data-speed="rapid">
-                                        <span class="seek-tc">15 + 10</span>
-                                        <span class="seek-cat cat-rapid">Rapid</span>
-                                    </button>
-                                    <button type="button" class="seek-tile" data-min="20" data-inc="0" data-speed="rapid">
-                                        <span class="seek-tc">20 + 0</span>
-                                        <span class="seek-cat cat-rapid">Rapid</span>
-                                    </button>
-                                    <button type="button" class="seek-tile" data-min="30" data-inc="0" data-speed="classical">
-                                        <span class="seek-tc">30 + 0</span>
-                                        <span class="seek-cat cat-classical">Classical</span>
-                                    </button>
-                                </div>
-
-                                <div id="playSeekingBanner" class="play-seeking-banner" style="display:none;">
-                                    <div class="play-seeking-left">
-                                        <span class="sync-pulse-dot" aria-hidden="true"></span>
-                                        <span id="playSeekingLabel" class="mono-bold">Actively seeking in live pool...</span>
-                                    </div>
-                                    <button type="button" id="btnPlayCancelSeek" class="btn-secondary btn-xs">Cancel</button>
-                                </div>
-
-                                <div class="play-pool-info-hint" id="playPoolInfoHint">
-                                    <strong>Active Online Matchmaking:</strong> Queues directly into the live Lichess matchmaking pool and pairs with an online opponent in your rating range (&plusmn;50 default). Lichess restricts automated pool entry to Rapid &amp; Classical (&ge;8 min).
-                                </div>
-                            </div>
-
-                            <!-- vs Stockfish AI -->
-                            <div id="playModeAi" class="play-mode-pane" style="display:none;">
-                                <div class="form-field">
-                                    <label for="playAiLevelSelect">Stockfish Level</label>
-                                    <select id="playAiLevelSelect">
-                                        <option value="1">Level 1</option>
-                                        <option value="2">Level 2</option>
-                                        <option value="3">Level 3</option>
-                                        <option value="4">Level 4</option>
-                                        <option value="5" selected>Level 5</option>
-                                        <option value="6">Level 6</option>
-                                        <option value="7">Level 7</option>
-                                        <option value="8">Level 8</option>
-                                    </select>
-                                </div>
-                                <div class="form-field">
-                                    <label for="playAiClockSelect">Clock</label>
-                                    <select id="playAiClockSelect">
-                                        <option value="60,0">1 + 0 (Bullet)</option>
-                                        <option value="60,1">1 + 1 (Bullet)</option>
-                                        <option value="120,1">2 + 1 (Bullet)</option>
-                                        <option value="180,0">3 + 0 (Blitz)</option>
-                                        <option value="180,2">3 + 2 (Blitz)</option>
-                                        <option value="300,0">5 + 0 (Blitz)</option>
-                                        <option value="300,3">5 + 3 (Blitz)</option>
-                                        <option value="600,0" selected>10 + 0 (Rapid)</option>
-                                        <option value="900,10">15 + 10 (Rapid)</option>
-                                        <option value="1800,0">30 + 0 (Classical)</option>
-                                    </select>
-                                </div>
-                                <button type="button" id="btnPlayStartAi" class="btn-primary">Start Game</button>
-                            </div>
-
-                            <!-- Direct Challenge -->
-                            <div id="playModeUser" class="play-mode-pane" style="display:none;">
-                                <div class="form-field">
-                                    <label for="playChallengeUsername">Lichess Username</label>
-                                    <input type="text" id="playChallengeUsername" placeholder="Opponent username">
-                                </div>
-                                <div class="form-field">
-                                    <label for="playUserClockSelect">Clock</label>
-                                    <select id="playUserClockSelect">
-                                        <option value="60,0">1 + 0 (Bullet)</option>
-                                        <option value="60,1">1 + 1 (Bullet)</option>
-                                        <option value="120,1">2 + 1 (Bullet)</option>
-                                        <option value="180,0">3 + 0 (Blitz)</option>
-                                        <option value="180,2">3 + 2 (Blitz)</option>
-                                        <option value="300,0">5 + 0 (Blitz)</option>
-                                        <option value="300,3">5 + 3 (Blitz)</option>
-                                        <option value="600,0" selected>10 + 0 (Rapid)</option>
-                                        <option value="600,5">10 + 5 (Rapid)</option>
-                                        <option value="900,10">15 + 10 (Rapid)</option>
-                                        <option value="1800,0">30 + 0 (Classical)</option>
-                                    </select>
-                                </div>
-                                <button type="button" id="btnPlaySendChallenge" class="btn-primary">Send Challenge</button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Active / Finished Game Card -->
-                    <div id="playGameCard" class="card-panel play-game-card" style="display:none;">
-                        <div class="panel-header">
-                            <div class="panel-header-left">
-                                <span class="panel-title" id="playGameHeaderTitle">Live Game</span>
-                                <span id="playGameSpeedBadge" class="badge-pill">RAPID</span>
-                            </div>
-                            <span id="playGameTurnStatus" class="mono-bold">Your Turn</span>
-                        </div>
-
-                        <div id="playDrawOfferStrip" class="play-draw-offer-strip" style="display:none;">
-                            <span>Opponent offered a draw</span>
-                            <div class="play-draw-actions">
-                                <button type="button" id="btnPlayAcceptDraw" class="btn-primary btn-xs">Accept</button>
-                                <button type="button" id="btnPlayDeclineDraw" class="btn-secondary btn-xs">Decline</button>
-                            </div>
-                        </div>
-
-                        <div id="playMoveList" class="score-sheet-grid play-move-sheet"></div>
-
-                        <div id="playActiveControls" class="play-controls-footer">
-                            <button type="button" id="btnPlayAbort" class="btn-secondary btn-sm">Abort</button>
-                            <button type="button" id="btnPlayOfferDraw" class="btn-secondary btn-sm">Offer Draw</button>
-                            <button type="button" id="btnPlayResign" class="btn-danger btn-sm">Resign</button>
-                        </div>
-
-                        <div id="playFinishedControls" class="play-finished-footer" style="display:none;">
-                            <div id="playResultSummary" class="play-result-headline">--</div>
-                            <div class="play-finished-btns">
-                                <button type="button" id="btnPlayAnalyzeFinished" class="btn-primary">Analyze &amp; Add to Repertoire &rarr;</button>
-                                <button type="button" id="btnPlayNewSeek" class="btn-secondary">New Game</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
         <!-- POST-GAME STOCKFISH 19 ANALYSIS & GUIDED REPERTOIRE COACH -->
         <section id="viewAnalysis" class="view-section">
             <div class="repertoire-top-bar">
@@ -376,7 +135,7 @@
 
                         <div class="analysis-coach-body">
                             <div id="analysisMomentCallout" class="analysis-moment-callout">
-                                Select a game or finish a match to run full Stockfish 19 review.
+                                Select a game to run full Stockfish 19 review.
                             </div>
 
                             <div id="analysisCandidatesWrap" class="analysis-candidates-wrap">
@@ -969,13 +728,6 @@
                     </div>
 
                     <div class="form-field">
-                        <div class="settings-oauth-row">
-                            <button type="button" id="btnSettingsOAuthLichess" class="btn-primary btn-sm">Sign in with Lichess (Play + Sync)</button>
-                            <span id="settingsScopeBadge" class="muted-tag">Checking...</span>
-                        </div>
-                    </div>
-
-                    <div class="form-field">
                         <label for="inputUsername">Lichess Username</label>
                         <input type="text" id="inputUsername" placeholder="RobiDeli">
                     </div>
@@ -1172,12 +924,6 @@
 
     <!-- MOBILE / ANDROID BOTTOM NAVIGATION BAR -->
     <nav class="mobile-bottom-nav" aria-label="Primary navigation">
-        <button class="nav-tab mobile-nav-btn" data-tab="play" type="button">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polygon points="5 3 19 12 5 21 5 3"></polygon>
-            </svg>
-            <span>Play <span id="mobilePlayLiveDot" class="live-tab-dot" style="display:none;" aria-hidden="true"></span></span>
-        </button>
         <button class="nav-tab mobile-nav-btn" data-tab="analysis" type="button">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
@@ -1205,8 +951,7 @@
 
     <script src="/repertoire_builder.js?v=20261206_1"></script>
     <script src="/repertoire_trainer.js?v=20261206_1"></script>
-    <script src="/live_play.js?v=20261206_1"></script>
     <script src="/game_analysis.js?v=20261206_1"></script>
-    <script src="/app.js?v=20261206_1"></script>
+    <script src="/app.js?v=20261206_2"></script>
 </body>
 </html>

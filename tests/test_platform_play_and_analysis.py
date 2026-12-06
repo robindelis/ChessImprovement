@@ -1,7 +1,6 @@
 """
-End-to-end tests for the Lichess Live Play, OAuth2 PKCE, Stockfish 19 Full-Game
-Analysis, Opening Trap Coaching, Guided Repertoire Sequence Builder, and 4-Tab
-Platform Frontend Contracts.
+End-to-end tests for Stockfish 19 Full-Game Analysis, Opening Trap Coaching,
+Guided Repertoire Sequence Builder, and 3-Tab Platform Frontend Contracts.
 """
 import json
 import os
@@ -18,8 +17,7 @@ from fastapi.testclient import TestClient
 
 import backend.api as api_mod
 import backend.game_analysis as ga_mod
-from backend.db import closing_db, get_setting, init_db, set_setting
-from backend.live_play import LivePlayManager
+from backend.db import closing_db, init_db
 from backend.repertoire import RepertoireManager
 from tests.frontend_runtime import node_available, run_scenario
 
@@ -93,17 +91,19 @@ class _StubPool:
 
 
 class TestFrontendPlatformContracts(unittest.TestCase):
-    """Static + Node VM verification of the 4-workspace platform frontend."""
+    """Static + Node VM verification of the 3-workspace platform frontend."""
 
-    def test_all_four_tabs_and_literal_dom_ids_resolve(self):
+    def test_all_three_tabs_and_literal_dom_ids_resolve(self):
         with open(os.path.join(FRONTEND_DIR, "index.html"), "r", encoding="utf-8") as fh:
             html = fh.read()
 
         html_ids = set(re.findall(r'\bid="([^"]+)"', html))
-        for required_view in ("viewPlay", "viewAnalysis", "viewRepertoire", "viewRepTrainer"):
+        for required_view in ("viewAnalysis", "viewRepertoire", "viewRepTrainer"):
             self.assertIn(required_view, html_ids, f"Missing workspace section #{required_view}")
+        for purged_id in ("viewPlay", "navTabPlay", "playBoard", "btnSettingsOAuthLichess"):
+            self.assertNotIn(purged_id, html_ids, f"Play-menu element #{purged_id} should be purged")
 
-        js_files = ("live_play.js", "game_analysis.js", "app.js")
+        js_files = ("game_analysis.js", "app.js")
         js_contents = {}
         for f in js_files:
             with open(os.path.join(FRONTEND_DIR, f), "r", encoding="utf-8") as fh:
@@ -123,261 +123,27 @@ class TestFrontendPlatformContracts(unittest.TestCase):
         self.assertEqual(missing, {}, f"Unresolved DOM IDs in platform JS: {missing}")
 
     @unittest.skipUnless(node_available(), "Node.js required for real frontend VM test")
-    def test_fair_play_ui_lock_blocks_repertoire_and_analysis_tabs(self):
+    def test_three_tab_navigation_and_play_purge(self):
         res = run_scenario("""
             window.app.showTab('repertoire');
-            const beforeLock = window.app.currentTab;
-            window.app.setFairPlayLock(true, 'liveGame99');
-            window.app.showTab('play');
-            window.app.showTab('repertoire');
-            const blockedTab = window.app.currentTab;
-            window.app.setFairPlayLock(false, null);
+            const repTab = window.app.currentTab;
             window.app.showTab('analysis');
-            const unlockedTab = window.app.currentTab;
-            return { beforeLock, blockedTab, unlockedTab };
+            const analysisTab = window.app.currentTab;
+            window.app.showTab('rep-trainer');
+            const trainerTab = window.app.currentTab;
+            return {
+                repTab,
+                analysisTab,
+                trainerTab,
+                hasLivePlay: typeof window.livePlay !== 'undefined',
+                hasFairPlayLock: typeof window.app.setFairPlayLock === 'function',
+            };
         """)
-        self.assertEqual(res["beforeLock"], "repertoire")
-        self.assertEqual(res["blockedTab"], "play")
-        self.assertEqual(res["unlockedTab"], "analysis")
-
-
-class TestOAuthAndLivePlayPlatform(unittest.TestCase):
-    """Tests OAuth2 PKCE, Live Board API state/clocks, Fair-Play API Lock, and auto-persistence."""
-
-    def setUp(self):
-        init_db()
-        self.client = TestClient(api_mod.app, base_url="http://127.0.0.1:38281", raise_server_exceptions=False)
-        self.mgr = LivePlayManager.get_instance()
-        with self.mgr._lock:
-            self.mgr._active_game = None
-            self.mgr._seeking = False
-            self.mgr._seek_info = None
-        set_setting("lichess_username", "RobiDeli")
-        set_setting("lichess_token", "lip_testtoken123456")
-
-    def tearDown(self):
-        with self.mgr._lock:
-            self.mgr._active_game = None
-            self.mgr._seeking = False
-            self.mgr._seek_info = None
-
-    def test_oauth_pkce_flow_and_local_boundary_guard(self):
-        start_res = self.client.post("/api/auth/lichess/start")
-        self.assertEqual(start_res.status_code, 200)
-        body = start_res.json()
-        self.assertIn("https://lichess.org/oauth?", body["auth_url"])
-        self.assertIn("board%3Aplay", body["auth_url"])
-        state = body["state"]
-
-        # Cross-site fetch on normal endpoints MUST still be rejected with 403
-        blocked = self.client.get("/api/settings", headers={"Sec-Fetch-Site": "cross-site"})
-        self.assertEqual(blocked.status_code, 403)
-
-        # Top-level navigate GET on OAuth callback succeeds with mocked Lichess token endpoint
-        mock_token_resp = MagicMock(status_code=200)
-        mock_token_resp.json.return_value = {"access_token": "lip_oauth_fresh_token99"}
-        mock_acct_resp = MagicMock(status_code=200, content=b'{"username":"RobiDeli"}')
-        mock_acct_resp.json.return_value = {"username": "RobiDeli", "perfs": {"rapid": {"rating": 1850}}}
-        mock_acct_resp.headers = {"X-OAuth-Scopes": "board:play, challenge:write"}
-
-        with patch("backend.lichess_auth.requests.post", return_value=mock_token_resp), \
-             patch("backend.lichess_client.requests.get", return_value=mock_acct_resp), \
-             patch("backend.lichess_auth.requests.get", return_value=mock_acct_resp):
-            cb_res = self.client.get(
-                f"/api/auth/lichess/callback?code=authcode123&state={state}",
-                headers={"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"},
-            )
-            self.assertEqual(cb_res.status_code, 200)
-            self.assertIn("Connected to Lichess", cb_res.text)
-            self.assertEqual(get_setting("lichess_token"), "lip_oauth_fresh_token99")
-
-            st_res = self.client.get("/api/auth/lichess/status")
-            self.assertEqual(st_res.status_code, 200)
-            st = st_res.json()
-            self.assertTrue(st["connected"])
-            self.assertTrue(st["can_play"])
-
-    def test_board_api_seek_validation_live_clocks_fair_play_lock_and_persistence(self):
-        # 1. Active online pool matchmaking: Rapid (10+0) with rating range dispatched to /api/board/seek
-        mock_stream_resp = MagicMock(status_code=200)
-        mock_stream_resp.iter_lines.return_value = []
-        with patch("backend.live_play.requests.post", return_value=mock_stream_resp) as mock_board_post:
-            rapid_res = self.client.post("/api/play/seek", json={
-                "minutes": 10,
-                "increment": 0,
-                "rated": True,
-                "color": "white",
-                "rating_range": "1945-2045"
-            })
-            self.assertEqual(rapid_res.status_code, 200)
-            st_rapid = rapid_res.json()
-            self.assertTrue(st_rapid["seeking"])
-            self.assertEqual(st_rapid["seek"]["rating_range"], "1945-2045")
-
-            # Verify board seek was called with ratingRange and Accept header
-            board_call = mock_board_post.call_args[1]
-            self.assertEqual(board_call["data"].get("ratingRange"), "1945-2045")
-            self.assertIn("application/x-ndjson", board_call["headers"].get("Accept", ""))
-            cancel_res = self.client.post("/api/play/seek/cancel")
-            self.assertEqual(cancel_res.status_code, 200)
-            self.assertFalse(cancel_res.json()["seeking"])
-
-        # Sub-8 minute pool seeks (Blitz/Bullet) are rejected with 400 because Lichess restricts automated pool entry
-        # and we never create dead open lobby challenges!
-        blitz_res = self.client.post("/api/play/seek", json={"minutes": 3, "increment": 0})
-        self.assertEqual(blitz_res.status_code, 400)
-        self.assertIn("at least 8 minutes", blitz_res.json()["detail"])
-        bullet_res = self.client.post("/api/play/seek", json={"minutes": 1, "increment": 0})
-        self.assertEqual(bullet_res.status_code, 400)
-        self.assertIn("at least 8 minutes", bullet_res.json()["detail"])
-
-        # Rating range validation: invalid formats or inverted bounds are rejected
-        inv_res1 = self.client.post("/api/play/seek", json={"minutes": 10, "rating_range": "invalid"})
-        self.assertEqual(inv_res1.status_code, 422)
-        inv_res2 = self.client.post("/api/play/seek", json={"minutes": 10, "rating_range": "2100-1900"})
-        self.assertEqual(inv_res2.status_code, 422)
-
-        # Meanwhile, Bullet and Blitz are fully supported in AI challenges and Direct challenges!
-        mock_ai_resp = MagicMock(status_code=201, content=b'{"id":"aiGame123"}')
-        mock_ai_resp.json.return_value = {"id": "aiGame123"}
-        with patch("backend.live_play.requests.post", return_value=mock_ai_resp):
-            ai_blitz = self.client.post("/api/play/challenge", json={
-                "mode": "ai",
-                "ai_level": 5,
-                "clock_limit_sec": 180,
-                "increment_sec": 0,
-                "color": "random",
-            })
-            self.assertEqual(ai_blitz.status_code, 200)
-
-        # 2. Simulate Lichess `gameFull` frame starting a live 10+0 Rapid game
-        game_id = "zzLiveTrap01"
-        self.mgr.apply_game_stream_frame(game_id, {
-            "type": "gameFull",
-            "id": game_id,
-            "rated": True,
-            "speed": "rapid",
-            "createdAt": 1794500000000,
-            "white": {"id": "oppplayer", "name": "OppPlayer", "rating": 1820},
-            "black": {"id": "robideli", "name": "RobiDeli", "rating": 1800},
-            "clock": {"initial": 600000, "increment": 0},
-            "initialFen": "startpos",
-            "state": {
-                "type": "gameState",
-                "moves": "e2e4 e7e5 g1f3",
-                "wtime": 595000,
-                "btime": 598000,
-                "winc": 0,
-                "binc": 0,
-                "status": "started",
-            },
-        })
-
-        state = self.client.get("/api/play/state").json()
-        self.assertTrue(state["fair_play_locked"])
-        self.assertEqual(state["game"]["user_color"], "black")
-        self.assertEqual(state["game"]["turn"], "black")
-        self.assertEqual(state["game"]["wtime_ms"], 595000)
-        self.assertEqual(len(state["game"]["moves"]), 3)
-
-        # 3. Fair-Play Lock blocks repertoire tree, explorer, eval stream, trainer, and analysis!
-        self.assertEqual(self.client.get("/api/repertoire/tree?color=black").status_code, 409)
-        self.assertEqual(self.client.get(f"/api/repertoire/explore?fen={chess.STARTING_FEN}&color=black").status_code, 409)
-        self.assertEqual(self.client.get(f"/api/repertoire/eval_stream?fen={chess.STARTING_FEN}").status_code, 409)
-        self.assertEqual(self.client.get("/api/repertoire/train/next?color=black").status_code, 409)
-
-        # 4. Submitting our legal move sends UCI to Lichess Board API
-        mock_move_ok = MagicMock(status_code=200)
-        with patch("backend.live_play.requests.post", return_value=mock_move_ok) as post_mock:
-            mv_res = self.client.post("/api/play/move", json={"game_id": game_id, "move_uci": "b8c6"})
-            self.assertEqual(mv_res.status_code, 200)
-            self.assertTrue(post_mock.call_args[0][0].endswith(f"/api/board/game/{game_id}/move/b8c6"))
-
-        # 5. Game finishes -> Fair-Play Lock lifts AND game is persisted automatically into `games`!
-        self.mgr.apply_game_stream_frame(game_id, {
-            "type": "gameState",
-            "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 f3g5 f8c5 g5f7",
-            "wtime": 580000,
-            "btime": 572000,
-            "status": "resign",
-            "winner": "white",
-        })
-
-        after_state = self.client.get("/api/play/state").json()
-        self.assertFalse(after_state["fair_play_locked"])
-        self.assertEqual(self.client.get("/api/repertoire/tree?color=black").status_code, 200)
-
-        with closing_db() as conn:
-            saved_row = conn.execute("SELECT * FROM games WHERE id = ?", (game_id,)).fetchone()
-        self.assertIsNotNone(saved_row)
-        self.assertEqual(saved_row["moves_san"], "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 Bc5 Nxf7")
-        self.assertEqual(saved_row["user_color"], "black")
-        self.assertEqual(saved_row["result"], "white")
-
-        # Cleanup fixture game
-        with closing_db() as conn:
-            conn.execute("DELETE FROM blunders WHERE game_id = ?", (game_id,))
-            conn.execute("DELETE FROM games WHERE id = ?", (game_id,))
-            conn.commit()
-
-    def test_blitz_and_bullet_ai_and_user_challenges(self):
-        # 1. Start Bullet AI challenge (1+0 -> 60s)
-        mock_ai_resp = MagicMock(status_code=201)
-        mock_ai_resp.content = b'{"id":"gameAiBullet01","speed":"bullet","rated":false,"color":"white"}'
-        mock_ai_resp.json.return_value = {"id": "gameAiBullet01", "speed": "bullet", "rated": False, "color": "white"}
-        with patch("backend.live_play.requests.post", return_value=mock_ai_resp) as post_mock, \
-             patch.object(self.mgr, "attach_game_stream") as attach_mock:
-            res = self.client.post("/api/play/challenge", json={
-                "mode": "ai",
-                "ai_level": 3,
-                "clock_limit_sec": 60,
-                "increment_sec": 0,
-                "color": "random"
-            })
-            self.assertEqual(res.status_code, 200)
-            self.assertIn("/api/challenge/ai", post_mock.call_args[0][0])
-            self.assertEqual(post_mock.call_args[1]["data"]["clock.limit"], "60")
-            self.assertEqual(post_mock.call_args[1]["data"]["clock.increment"], "0")
-            attach_mock.assert_called_once()
-
-        # 2. Start Blitz AI challenge (3+2 -> 180s, 2s inc)
-        mock_ai_blitz = MagicMock(status_code=201)
-        mock_ai_blitz.content = b'{"id":"gameAiBlitz02","speed":"blitz","rated":false,"color":"black"}'
-        mock_ai_blitz.json.return_value = {"id": "gameAiBlitz02", "speed": "blitz", "rated": False, "color": "black"}
-        with patch("backend.live_play.requests.post", return_value=mock_ai_blitz) as post_mock, \
-             patch.object(self.mgr, "attach_game_stream") as attach_mock:
-            res = self.client.post("/api/play/challenge", json={
-                "mode": "ai",
-                "ai_level": 5,
-                "clock_limit_sec": 180,
-                "increment_sec": 2,
-                "color": "black"
-            })
-            self.assertEqual(res.status_code, 200)
-            self.assertEqual(post_mock.call_args[1]["data"]["clock.limit"], "180")
-            self.assertEqual(post_mock.call_args[1]["data"]["clock.increment"], "2")
-            self.assertEqual(post_mock.call_args[1]["data"]["color"], "black")
-
-        # 3. Direct user challenge with Bullet (2+1 -> 120s, 1s inc)
-        mock_user_ch = MagicMock(status_code=200)
-        mock_user_ch.content = b'{"challenge":{"id":"chUserBullet01"}}'
-        mock_user_ch.json.return_value = {"challenge": {"id": "chUserBullet01"}}
-        with patch("backend.live_play.requests.post", return_value=mock_user_ch) as post_mock:
-            res = self.client.post("/api/play/challenge", json={
-                "mode": "user",
-                "username": "MagnusCarlsen",
-                "clock_limit_sec": 120,
-                "increment_sec": 1,
-                "rated": True,
-                "color": "random"
-            })
-            self.assertEqual(res.status_code, 200)
-            self.assertIn("/api/challenge/MagnusCarlsen", post_mock.call_args[0][0])
-            self.assertEqual(post_mock.call_args[1]["data"]["clock.limit"], "120")
-            self.assertEqual(post_mock.call_args[1]["data"]["clock.increment"], "1")
-            self.assertEqual(post_mock.call_args[1]["data"]["rated"], "true")
-            st = res.json()
-            self.assertEqual(st["outgoing_challenge"]["dest_user"], "MagnusCarlsen")
+        self.assertEqual(res["repTab"], "repertoire")
+        self.assertEqual(res["analysisTab"], "analysis")
+        self.assertEqual(res["trainerTab"], "rep-trainer")
+        self.assertFalse(res["hasLivePlay"])
+        self.assertFalse(res["hasFairPlayLock"])
 
 
 class TestFullGameAnalysisAndTrapToRepertoireFlow(unittest.TestCase):

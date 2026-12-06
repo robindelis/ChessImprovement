@@ -22,10 +22,8 @@ Personalized chess repertoire builder, trainer, and game review app for **`RobiD
 ## 📁 Key Files
 ```
 backend/
-  api.py            # REST API, SSE streams, Fair-Play guard & local-origin boundary
+  api.py            # REST API, SSE streams & local-origin boundary
   db.py             # Schema, migrations, closing_db() SQLite factory
-  lichess_auth.py   # Lichess OAuth2 PKCE flow & board:play scope inspector
-  live_play.py      # Lichess Board API live game, seek, challenge & clock manager
   game_analysis.py  # Full-game Stockfish 19 review (Depth 19 + MultiPV-3) & sequence saver
   repertoire.py     # Repertoire tree CRUD, studies, overlap & PGN import
   explorer.py       # 2000+ Lichess Explorer cache, candidate evals, threat score
@@ -36,10 +34,9 @@ backend/
   evaluator.py      # Stockfish async/sync pools & MultiPV SSE eval stream
   utils.py          # FEN normalization & Lichess outcome coercion
 frontend/
-  index.html             # 4-tab Studio shell + mobile bottom nav (Play | Analysis | Builder | Trainer)
+  index.html             # 3-tab Studio shell + mobile bottom nav (Analysis | Builder | Trainer)
   style.css              # Tournament Telemetry (Direction A) desktop + mobile stylesheet
   api_client.js          # Hosted/Capacitor API transport, /api/health monitor & auto-reconnect
-  live_play.js           # Live Lichess board, clocks, seeks, challenges & Fair-Play lock
   game_analysis.js       # Full-game Stockfish 19 review, eval graph & guided trap fixer
   repertoire_builder.js  # Repertoire tree, board, eval bar, Explorer, Gaps & Games
   repertoire_trainer.js  # FSRS-5 active-recall trainer & game deviations
@@ -52,7 +49,7 @@ scripts/
 dlApp.sh                 # Builds debug APK and installs/launches over USB via adb
 tests/
   test_setup.py                       # Temp SQLite DB isolation on import
-  test_platform_play_and_analysis.py  # Live Play, OAuth PKCE, Depth-19 analysis & sequence saver
+  test_platform_play_and_analysis.py  # Depth-19 analysis, sequence saver & 3-tab UI contract tests
   test_fsrs5_sota_trainer.py          # FSRS-5, latency grading, DAG & UI contract tests
 ```
 
